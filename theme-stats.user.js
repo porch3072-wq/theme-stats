@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      1.8.0
+// @version      1.9.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크)
 // @match        *://smmate.com/*
 // @match        *://*.smmate.com/*
@@ -376,6 +376,18 @@ const run = () => {
     const s = r1(k.cells.reduce((t, td) => t + scoreOf(td), 0));
     if (!k.tag) { k.tag = document.createElement("div"); k.tag.className = "theme-score-tag"; k.tag.style.cssText = "display:block;width:fit-content;clear:both;font-size:12px;line-height:1.3;font-weight:bold;color:#6a1b9a;background:#f3e5f5;border:1px solid #ce93d8;border-radius:3px;padding:0 4px;margin-top:1px;white-space:nowrap;writing-mode:horizontal-tb;word-break:keep-all"; k.target.appendChild(k.tag); }
     k.tag.textContent = `합계 ${s}점`;
+    // 라인 전체 테마 체크 완료 → '완료' 도장 (안 채운 파란 칸 없음 + T 개수 모두 맞음 + 체크된 칸 1개 이상)
+    const blueLeft = k.cells.some(td => blue.includes(td) && !((td._themes || []).length || (td._famIn || []).length));
+    const tLeft = k.cells.some(td => td._tBad);
+    const hasAny = k.cells.some(td => scoreOf(td) > 0 || (td._found || []).length || (td._themes || []).length);
+    const complete = hasAny && !blueLeft && !tLeft;
+    if (complete && !k.stamp) {
+      k.stamp = document.createElement("div");
+      k.stamp.textContent = "완료";
+      k.stamp.title = "이 라인 테마 체크 완료";
+      k.stamp.style.cssText = "display:inline-block;margin:3px 0 1px;padding:1px 7px;font-size:14px;font-weight:900;letter-spacing:2px;color:#d93636;border:2.5px solid #d93636;border-radius:6px;transform:rotate(-8deg);opacity:.85;background:rgba(255,255,255,.6);white-space:nowrap;writing-mode:horizontal-tb;font-family:'Malgun Gothic',sans-serif;box-shadow:inset 0 0 0 1px rgba(217,54,54,.35)";
+      k.target.appendChild(k.stamp);
+    } else if (!complete && k.stamp) { k.stamp.remove(); k.stamp = null; }
   });
   updateScores();
   const hLabel = td => { const hl = [...(td._hashIn || [])]; const ml = [...(td._memIn || [])]; return td._themes.map(t => { const mi = ml.indexOf(t); if (mi >= 0) { ml.splice(mi, 1); return `${t}(기념컷)`; } const h = hl.indexOf(t); if (h >= 0) { hl.splice(h, 1); return `${t}(형제)`; } return t; }); };
