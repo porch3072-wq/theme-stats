@@ -1,9 +1,10 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      1.4.0
-// @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 엑셀 저장)
-// @match        *://*/*
+// @version      1.6.0
+// @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크)
+// @match        *://smmate.com/*
+// @match        *://*.smmate.com/*
 // @noframes
 // @run-at       document-idle
 // @grant        GM_registerMenuCommand
@@ -106,7 +107,8 @@ const run = () => {
   document.body.appendChild(pop);
   const popOpen = document.createElement("button");
   popOpen.id = "theme-stat-open";
-  popOpen.textContent = "📊 테마 통계";
+  popOpen.textContent = "📊";
+  popOpen.title = "테마 통계 창 다시 열기";
   popOpen.style.display = "none";
   document.body.appendChild(popOpen);
 
@@ -126,7 +128,8 @@ const run = () => {
     popHint.style.cssText = `flex:none;padding:5px 12px;font-size:12px;color:${S.hintTx};background:${S.hint};border-bottom:1px solid ${S.line}`;
     popBody.style.cssText = "flex:1;overflow-y:auto;padding:2px 0";
     gripEls.forEach(h => { const [nm, rx, ry] = h._pos; h.style.cssText = `position:absolute;${ry ? "bottom" : "top"}:0;${rx ? "right" : "left"}:0;width:14px;height:14px;z-index:2;cursor:${nm}-resize;background:${ry ? `linear-gradient(${rx ? "135deg" : "225deg"},transparent 50%,${S.grip} 50%)` : "transparent"};display:${ext ? "none" : "block"}`; });
-    popOpen.style.cssText = `position:fixed;right:20px;bottom:80px;z-index:99999;padding:11px 18px;font-size:15px;border:1px solid ${S.border};border-radius:10px;background:${S.head};color:${S.headTx};font-weight:bold;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15);display:${popOpen.style.display || "none"}`;
+    popOpen.style.cssText = `position:fixed;right:20px;bottom:70px;z-index:99999;width:38px;height:38px;padding:0;align-items:center;justify-content:center;font-size:18px;line-height:1;border:1.5px solid ${S.border};border-radius:50%;background:${S.head};color:${S.headTx};cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15);display:${popOpen.style.display || "none"}`;
+    placeAboveMag(popOpen);
     if (ext) ext.document.body.style.background = S.bg;
     renderPop();
   };
@@ -166,7 +169,7 @@ const run = () => {
   };
   popExt.onclick = e => { e.stopPropagation(); ext ? dockIn() : dockOut(); };
   window.addEventListener("pagehide", () => { if (ext) try { ext.close(); } catch (e) {} });
-  popClose.onclick = e => { e.stopPropagation(); dockIn(); pop.style.display = "none"; popOpen.style.display = "block"; };
+  popClose.onclick = e => { e.stopPropagation(); dockIn(); pop.style.display = "none"; popOpen.style.display = "flex"; placeAboveMag(popOpen); };
   popOpen.onclick = e => { e.stopPropagation(); popOpen.style.display = "none"; pop.style.display = "flex"; dockOut(true); };
   popHead.addEventListener("mousedown", e => {
     if (ext || e.target === popClose || e.target === popExt) return;
@@ -325,7 +328,7 @@ const run = () => {
     if (isOr) markOr(td); if (isHash) markHash(td);
   });
   // 각 칸 헤드라인 (돌-2T, 계약가족(30) 등): 키워드 줄 우선, 없으면 3번째 줄
-  const HEAD_RE = /^(두돌|돌)\s*-?\s*\d*\s*T|계약가족|대가족|리마인드|주니어/;
+  const HEAD_RE = /^(두돌|돌)\s*-?\s*\d*\s*T|계약가족|대가족|리마인드|주니어|200일|몬나니/;
   headCells.forEach(td => {
     if (td._headEl) td._headEl.remove();
     if (cols.some(k => k.target === td)) return;
@@ -333,7 +336,14 @@ const run = () => {
     const txt = lines.find(l => HEAD_RE.test(ns(l))) || lines[2];
     if (!txt) return;
     const k = ns(txt) + " " + td._hid;
-    const color = /대가족|리마인드/.test(k) ? "#e04848" : /계약가족/.test(k) ? "#2b9fd8" : /돌/.test(ns(txt)) ? "#8a4fc8" : "inherit";
+    const t0 = ns(txt);
+    const color = /대가족|리마인드/.test(k) ? "#e04848"     // 빨강
+      : /주니어성장\(?가족\)?/.test(k) ? "#2e8b4f"         // 초록
+      : /주니어/.test(k) ? "#6b4226"                       // 진갈색
+      : /200일|몬나니/.test(t0) ? "#a98bd6"                // 연보라
+      : /계약가족/.test(k) ? "#2b9fd8"                     // 하늘색
+      : /돌/.test(t0) ? "#5b2a91"                          // 진보라
+      : "inherit";
     const h = document.createElement("div");
     h.textContent = txt;
     h.style.cssText = `font-weight:bold;color:${color};border-bottom:1px solid currentColor;margin-bottom:2px;padding-bottom:1px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis`;
@@ -423,18 +433,7 @@ const run = () => {
     console.clear(); console.log(msg.join(" / ")); show();
     console.log(`남은 파란 칸: ${blue.filter(x => !done(x)).length}개`); tReport();
   }, true));
-  const old = document.getElementById("theme-xlsx-btn"); if (old) old.remove();
-  const btn = document.createElement("button"); btn.id = "theme-xlsx-btn"; btn.textContent = "📥 엑셀로 저장";
-  btn.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:99999;padding:12px 18px;font-size:15px;font-weight:bold;color:#4b8060;border:1px solid #c5e5cf;border-radius:10px;background:#e6f4ea;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)";
-  btn.onclick = () => {
-    const left = blue.filter(x => !done(x)).length; const tBad = tCells.filter(x => x._tBad).length;
-    const warn = [left ? `파란 칸 ${left}개` : "", tBad ? `T 개수 안 맞는 칸 ${tBad}개` : ""].filter(Boolean).join(", ");
-    if (warn && !confirm(`아직 ${warn}가 남았어요. 그래도 저장할까요?`)) return;
-    const order = Object.keys(themes); const total = order.reduce((s, t) => s + res[t], 0);
-    const csv = "﻿테마,횟수\n" + order.map(t => `"${t}",${res[t]}`).join("\n") + `\n"합계",${total}\n`;
-    const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"})); link.download = `테마통계_${new Date().toISOString().slice(0, 10)}.csv`; link.click();
-  };
-  document.body.appendChild(btn);
+  ["theme-xlsx-btn"].forEach(id => { const o = document.getElementById(id); if (o) o.remove(); });
   applySkin();
   show();
   dockOut(true);
@@ -444,6 +443,37 @@ const run = () => {
 // Tampermonkey 메뉴에서 실행
 GM_registerMenuCommand("📊 테마통계 실행", run);
 
+// 페이지 오른쪽 아래 돋보기 버튼 바로 위(한 칸 위)에 고정. 못 찾으면 오른쪽 아래 고정값
+let magEl = null;
+function findMag() {
+  if (magEl && magEl.isConnected) { const r = magEl.getBoundingClientRect(); if (r.width) return r; }
+  const W = window.innerWidth, H = window.innerHeight;
+  let best = null;
+  for (const el of document.body.querySelectorAll("*")) {
+    if (el.id === "theme-start-btn" || el.id === "theme-stat-open" || el.closest("#theme-stat-pop,#theme-toast")) continue;
+    const cs = getComputedStyle(el);
+    if (cs.position !== "fixed" || cs.display === "none" || cs.visibility === "hidden") continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 20 || r.width > 80 || r.height < 20 || r.height > 80) continue;
+    if (r.right < W * 0.8 || r.bottom < H * 0.75) continue;
+    if (!best || r.bottom > best.r.bottom) best = {el, r};
+  }
+  magEl = best ? best.el : null;
+  return best && best.r;
+}
+function placeAboveMag(el) {
+  if (!el) return;
+  const r = findMag();
+  const size = 38, gap = 6;
+  if (r) {
+    el.style.right = Math.round(window.innerWidth - r.right + (r.width - size) / 2) + "px";
+    el.style.bottom = Math.round(window.innerHeight - r.top + gap) + "px";
+  } else { el.style.right = "20px"; el.style.bottom = "70px"; }
+  el.style.left = "auto"; el.style.top = "auto";
+}
+// 확대/축소·창 크기 바뀌면 위치 다시 맞추기
+window.addEventListener("resize", () => ["theme-start-btn", "theme-stat-open"].forEach(id => placeAboveMag(document.getElementById(id))));
+
 // '1-돌1' 제목칸이 있는 페이지에만 시작 버튼 표시
 const addStartBtn = () => {
   if (document.getElementById("theme-start-btn")) return true;
@@ -451,31 +481,13 @@ const addStartBtn = () => {
   const sb = document.createElement("button");
   sb.id = "theme-start-btn";
   sb.textContent = "📊";
-  sb.title = "테마통계 실행 (끌어서 위치 이동)";
-  sb.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:99999;width:38px;height:38px;padding:0;display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1;border:1.5px solid #d6c8f0;border-radius:50%;background:linear-gradient(145deg,#f6f1ff,#e6dcfa);color:#6d5a8a;cursor:grab;box-shadow:0 2px 6px rgba(120,100,160,.2);user-select:none;touch-action:none";
+  sb.title = "테마통계 실행";
+  sb.style.cssText = "position:fixed;right:20px;bottom:70px;z-index:99999;width:38px;height:38px;padding:0;display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1;border:1.5px solid #d6c8f0;border-radius:50%;background:linear-gradient(145deg,#f6f1ff,#e6dcfa);color:#6d5a8a;cursor:pointer;box-shadow:0 2px 6px rgba(120,100,160,.2);user-select:none";
   sb.onmouseenter = () => sb.style.boxShadow = "0 3px 10px rgba(120,100,160,.35)";
   sb.onmouseleave = () => sb.style.boxShadow = "0 2px 6px rgba(120,100,160,.2)";
-  try { const p = JSON.parse(localStorage.getItem("themeStatBtnPos") || "null"); if (p) { sb.style.left = Math.min(p.x, window.innerWidth - 60) + "px"; sb.style.top = Math.min(p.y, window.innerHeight - 40) + "px"; sb.style.right = "auto"; sb.style.bottom = "auto"; } } catch (e) {}
-  sb.addEventListener("pointerdown", e => {
-    const r = sb.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top, sx = e.clientX, sy = e.clientY;
-    let moved = false;
-    sb.setPointerCapture(e.pointerId); sb.style.cursor = "grabbing";
-    const mv = ev => {
-      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
-      moved = true;
-      sb.style.left = Math.max(0, Math.min(window.innerWidth - r.width, ev.clientX - dx)) + "px";
-      sb.style.top = Math.max(0, Math.min(window.innerHeight - r.height, ev.clientY - dy)) + "px";
-      sb.style.right = "auto"; sb.style.bottom = "auto";
-    };
-    const up = () => {
-      sb.removeEventListener("pointermove", mv); sb.removeEventListener("pointerup", up); sb.style.cursor = "grab";
-      if (moved) { const q = sb.getBoundingClientRect(); try { localStorage.setItem("themeStatBtnPos", JSON.stringify({x: q.left, y: q.top})); } catch (e) {} }
-      else { sb.remove(); run(); }
-    };
-    sb.addEventListener("pointermove", mv); sb.addEventListener("pointerup", up);
-    e.preventDefault();
-  });
+  sb.onclick = e => { e.stopPropagation(); sb.remove(); run(); };
   document.body.appendChild(sb);
+  placeAboveMag(sb);
   return true;
 };
 let tries = 0;
