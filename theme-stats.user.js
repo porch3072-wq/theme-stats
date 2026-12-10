@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      1.1.0
+// @version      1.2.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 엑셀 저장)
 // @match        *://*/*
 // @noframes
@@ -49,31 +49,88 @@ const run = () => {
   const POP_W = 280;
   const pop = document.createElement("div");
   pop.id = "theme-stat-pop";
-  pop.style.cssText = `position:fixed;top:70px;left:${Math.max(0, window.innerWidth - POP_W - 20)}px;z-index:99998;width:${POP_W}px;height:65vh;min-width:200px;min-height:150px;resize:both;overflow:hidden;display:flex;flex-direction:column;background:#fff;border:1px solid #ce93d8;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.22);font-size:14px;line-height:1.4;color:#222;font-family:'Malgun Gothic','맑은 고딕',sans-serif`;
+  pop.style.cssText = `position:fixed;top:70px;left:${Math.max(0, window.innerWidth - POP_W - 20)}px;z-index:99998;width:${POP_W}px;height:65vh;min-width:200px;min-height:150px;overflow:hidden;display:flex;flex-direction:column;background:#fdfcff;border:1px solid #ddd3ee;border-radius:12px;box-shadow:0 4px 16px rgba(120,100,160,.15);font-size:14px;line-height:1.4;color:#4a4458;font-family:'Malgun Gothic','맑은 고딕',sans-serif`;
   const popHead = document.createElement("div");
-  popHead.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#7b1fa2;color:#fff;font-weight:bold;font-size:15px;cursor:move;user-select:none;flex:none";
+  popHead.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#ede7f6;color:#5e4a7a;border-bottom:1px solid #ddd3ee;font-weight:bold;font-size:15px;cursor:move;user-select:none;flex:none";
   const popTitle = document.createElement("span");
   const popClose = document.createElement("button");
   popClose.textContent = "✕";
   popClose.title = "닫기";
-  popClose.style.cssText = "border:none;background:transparent;font-size:17px;font-weight:bold;color:#fff;cursor:pointer;padding:0 2px;line-height:1";
-  popHead.append(popTitle, popClose);
+  popClose.style.cssText = "border:none;background:transparent;font-size:17px;font-weight:bold;color:#8a7aa6;cursor:pointer;padding:0 2px;line-height:1";
+  const popExt = document.createElement("button");
+  popExt.textContent = "⧉";
+  popExt.title = "창 밖으로 꺼내기 (별도 창)";
+  popExt.style.cssText = "border:none;background:transparent;font-size:17px;font-weight:bold;color:#8a7aa6;cursor:pointer;padding:0 2px;line-height:1;margin-left:auto";
+  popHead.append(popTitle, popExt, popClose);
   const popHint = document.createElement("div");
-  popHint.style.cssText = "flex:none;padding:6px 12px;font-size:12px;color:#666;background:#faf5fc;border-bottom:1px solid #eee";
-  popHint.textContent = "테마 이름을 누르면 해당 칸이 주황색으로 표시돼요 · 오른쪽 아래 모서리를 끌면 크기 조절";
+  popHint.style.cssText = "flex:none;padding:6px 12px;font-size:12px;color:#8a8496;background:#f8f6fc;border-bottom:1px solid #eeeaf5";
+  popHint.textContent = "테마 이름을 누르면 해당 칸이 주황색으로 표시돼요 · 네 모서리를 끌면 크기 조절";
   const popBody = document.createElement("div");
   popBody.style.cssText = "flex:1;overflow-y:auto;padding:2px 0";
   pop.append(popHead, popHint, popBody);
+  [["nw", 0, 0], ["ne", 1, 0], ["sw", 0, 1], ["se", 1, 1]].forEach(([nm, rx, ry]) => {
+    const h = document.createElement("div");
+    h.dataset.themeGrip = "1";
+    h.title = "끌어서 크기 조절";
+    h.style.cssText = `position:absolute;${ry ? "bottom" : "top"}:0;${rx ? "right" : "left"}:0;width:14px;height:14px;z-index:2;cursor:${nm}-resize;background:${ry ? "linear-gradient(" + (rx ? "135deg" : "225deg") + ",transparent 50%,#cfc3e6 50%)" : "transparent"};border-radius:${nm === "se" ? "0 0 12px 0" : nm === "sw" ? "0 0 0 12px" : "0"}`;
+    h.addEventListener("mousedown", e => {
+      e.preventDefault(); e.stopPropagation();
+      const r = pop.getBoundingClientRect(), sx = e.clientX, sy = e.clientY, MW = 200, MH = 150;
+      const mv = ev => {
+        const dx = ev.clientX - sx, dy = ev.clientY - sy;
+        let L0 = r.left, T0 = r.top, W = r.width, H = r.height;
+        if (rx) W = Math.max(MW, r.width + dx); else { W = Math.max(MW, r.width - dx); L0 = r.right - W; }
+        if (ry) H = Math.max(MH, r.height + dy); else { H = Math.max(MH, r.height - dy); T0 = r.bottom - H; }
+        Object.assign(pop.style, {left: Math.max(0, L0) + "px", top: Math.max(0, T0) + "px", width: W + "px", height: H + "px"});
+      };
+      const up = () => { document.removeEventListener("mousemove", mv); document.removeEventListener("mouseup", up); };
+      document.addEventListener("mousemove", mv); document.addEventListener("mouseup", up);
+    });
+    pop.appendChild(h);
+  });
   document.body.appendChild(pop);
   const popOpen = document.createElement("button");
   popOpen.id = "theme-stat-open";
   popOpen.textContent = "📊 테마 통계";
-  popOpen.style.cssText = "position:fixed;right:20px;bottom:80px;z-index:99999;padding:11px 18px;font-size:15px;border:1px solid #ce93d8;border-radius:10px;background:#f3e5f5;color:#6a1b9a;font-weight:bold;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15);display:none";
+  popOpen.style.cssText = "position:fixed;right:20px;bottom:80px;z-index:99999;padding:11px 18px;font-size:15px;border:1px solid #ddd3ee;border-radius:10px;background:#ede7f6;color:#5e4a7a;font-weight:bold;cursor:pointer;box-shadow:0 2px 8px rgba(120,100,160,.15);display:none";
   document.body.appendChild(popOpen);
-  popClose.onclick = e => { e.stopPropagation(); pop.style.display = "none"; popOpen.style.display = "block"; };
+  // 팝업을 브라우저 밖 별도 창으로 꺼내기 (크롬: 항상 위 PIP 창, 안 되면 일반 팝업창)
+  let ext = null, savedCss = "";
+  const grips = () => [...pop.children].filter(el => el.dataset && el.dataset.themeGrip);
+  const dockIn = () => {
+    if (!ext) return;
+    const w = ext; ext = null;
+    pop.style.cssText = savedCss;
+    grips().forEach(g => g.style.display = "");
+    document.body.appendChild(pop);
+    popExt.textContent = "⧉"; popExt.title = "창 밖으로 꺼내기 (별도 창)";
+    try { w.close(); } catch (e) {}
+  };
+  const dockOut = async () => {
+    const W = Math.round(pop.offsetWidth), H = Math.round(pop.offsetHeight);
+    let w = null;
+    try { if (window.documentPictureInPicture) w = await window.documentPictureInPicture.requestWindow({width: W, height: H}); } catch (e) { w = null; }
+    if (!w) w = window.open("", "themeStatPop", `popup=yes,width=${W},height=${H},left=${window.screenX + window.outerWidth - W - 40},top=${window.screenY + 80}`);
+    if (!w) { toast("팝업 창이 차단됐어요.\n주소창 오른쪽의 팝업 차단 아이콘에서 '항상 허용'을 눌러 주세요.", false); return; }
+    const d = w.document;
+    d.title = "테마통계";
+    d.body.innerHTML = "";
+    d.body.style.cssText = "margin:0;background:#fdfcff";
+    savedCss = pop.style.cssText;
+    pop.style.cssText = savedCss + ";position:static;left:auto;top:auto;width:100%;height:100vh;border:none;border-radius:0;box-shadow:none;display:flex";
+    grips().forEach(g => g.style.display = "none");
+    d.body.appendChild(pop);
+    ext = w;
+    popExt.textContent = "⇲"; popExt.title = "페이지 안으로 되돌리기";
+    w.addEventListener("pagehide", dockIn);
+    w.addEventListener("beforeunload", dockIn);
+  };
+  popExt.onclick = e => { e.stopPropagation(); ext ? dockIn() : dockOut(); };
+  window.addEventListener("pagehide", () => { if (ext) try { ext.close(); } catch (e) {} });
+  popClose.onclick = e => { e.stopPropagation(); dockIn(); pop.style.display = "none"; popOpen.style.display = "block"; };
   popOpen.onclick = e => { e.stopPropagation(); pop.style.display = "flex"; popOpen.style.display = "none"; };
   popHead.addEventListener("mousedown", e => {
-    if (e.target === popClose) return;
+    if (ext || e.target === popClose || e.target === popExt) return;
     const r = pop.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
     const mv = ev => { pop.style.left = Math.max(0, ev.clientX - dx) + "px"; pop.style.top = Math.max(0, ev.clientY - dy) + "px"; };
     const up = () => { document.removeEventListener("mousemove", mv); document.removeEventListener("mouseup", up); };
@@ -94,8 +151,8 @@ const run = () => {
     if (!selTheme) return 0;
     [...blue, ...fixCells].filter((td, i, arr) => arr.indexOf(td) === i && [...(td._found || []), ...(td._themes || [])].includes(selTheme)).forEach(td => {
       td._hlSave = [td.style.getPropertyValue("background"), td.style.getPropertyPriority("background"), td.style.getPropertyValue("outline"), td.style.getPropertyPriority("outline")];
-      td.style.setProperty("background", "#ffcc80", "important");
-      td.style.setProperty("outline", "3px solid #ef6c00", "important");
+      td.style.setProperty("background", "#ffe3cc", "important");
+      td.style.setProperty("outline", "3px solid #f5b68a", "important");
       hlCells.push(td);
     });
     if (scroll && hlCells[0]) hlCells[0].scrollIntoView({block: "center", behavior: "smooth"});
@@ -112,14 +169,14 @@ const run = () => {
       const row = document.createElement("div");
       const changed = lastRes[t] != null && lastRes[t] !== n;
       const sel = t === selTheme;
-      const base = sel ? "#ffe0b2" : changed ? "#fff3c4" : idx % 2 ? "#fafafa" : "#fff";
-      const bar = n ? `linear-gradient(90deg,${sel ? "#ffcc80" : "#e1bee7"} ${Math.round(n / max * 100)}%,transparent 0)` : "none";
-      row.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;border-bottom:1px solid #eee;cursor:pointer;background-color:${base};${n ? "" : "color:#aaa;"}${sel ? "font-weight:bold;box-shadow:inset 4px 0 0 #ef6c00;" : ""}`;
+      const base = sel ? "#ffeedd" : changed ? "#fff9e0" : idx % 2 ? "#f9f7fc" : "#fdfcff";
+      const bar = n ? `linear-gradient(90deg,${sel ? "#ffd9b8" : "#ece4f7"} ${Math.round(n / max * 100)}%,transparent 0)` : "none";
+      row.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;border-bottom:1px solid #f0ecf6;cursor:pointer;background-color:${base};${n ? "" : "color:#bdb8c6;"}${sel ? "font-weight:bold;box-shadow:inset 4px 0 0 #f5b68a;" : ""}`;
       const c1 = document.createElement("span"), c2 = document.createElement("span");
       c1.textContent = t;
       c1.style.cssText = `flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 4px;border-radius:4px;background-image:${bar}`;
       c2.textContent = n;
-      c2.style.cssText = `font-weight:bold;font-size:15px;min-width:28px;text-align:right;font-variant-numeric:tabular-nums;${n ? "color:#4a148c;" : ""}`;
+      c2.style.cssText = `font-weight:bold;font-size:15px;min-width:28px;text-align:right;font-variant-numeric:tabular-nums;${n ? "color:#6d5a8a;" : ""}`;
       row.title = `${t}: ${n}회 (누르면 해당 칸 표시)`;
       row.onclick = e => {
         e.stopPropagation();
@@ -141,8 +198,8 @@ const run = () => {
   document.body.appendChild(toastEl);
   let toastTimer;
   const toast = (msg, good) => { toastEl.textContent = msg; toastEl.style.background = good ? "#e6f4ea" : "#fdecef"; toastEl.style.border = good ? "1px solid #9fd3ae" : "1px solid #f2b8c6"; toastEl.style.display = "block"; clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.style.display = "none", 2500); };
-  const exTag = ex => { const tag = document.createElement("div"); tag.textContent = ex.map(w => `✔ ${famName(w)}`).join("  "); tag.style.cssText = "font-size:12.5px;line-height:1.35;font-weight:bold;color:#1b5e20;margin-top:2px"; return tag; };
-  const checkTag = list => { const tag = document.createElement("div"); tag.textContent = list.map(t => `✔ ${t}`).join("  "); tag.style.cssText = "font-size:12.5px;line-height:1.35;font-weight:bold;color:#1b5e20;margin-top:2px"; return tag; };
+  const exTag = ex => { const tag = document.createElement("div"); tag.textContent = ex.map(w => `✔ ${famName(w)}`).join("  "); tag.style.cssText = "font-size:12.5px;line-height:1.35;font-weight:bold;color:#4b8060;margin-top:2px"; return tag; };
+  const checkTag = list => { const tag = document.createElement("div"); tag.textContent = list.map(t => `✔ ${t}`).join("  "); tag.style.cssText = "font-size:12.5px;line-height:1.35;font-weight:bold;color:#4b8060;margin-top:2px"; return tag; };
   const TRE = /(\d+)\s*T(?![a-z])/;
   const tCells = [];
   const checkT = (td, n) => { const count = td._tExp && n < td._tExp ? n + Math.min(td._ex || 0, td._tExp - n) : n; if (td._tTag) { td._tTag.remove(); td._tTag = null; } td.style.boxShadow = ""; td._tBad = false; if (!td._tExp) return; if (count !== td._tExp) { td._tBad = true; td.style.setProperty("box-shadow", "inset 0 0 0 2px #fb8c00", "important"); const tag = document.createElement("div"); tag.textContent = `⚠ ${td._tExp}T인데 ${count}개`; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e65100;background:#fff3e0;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); td._tTag = tag; } };
@@ -275,7 +332,7 @@ const run = () => {
   }, true));
   const old = document.getElementById("theme-xlsx-btn"); if (old) old.remove();
   const btn = document.createElement("button"); btn.id = "theme-xlsx-btn"; btn.textContent = "📥 엑셀로 저장";
-  btn.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:99999;padding:12px 18px;font-size:15px;font-weight:bold;color:#1b5e20;border:1px solid #9fd3ae;border-radius:10px;background:#e6f4ea;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)";
+  btn.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:99999;padding:12px 18px;font-size:15px;font-weight:bold;color:#4b8060;border:1px solid #c5e5cf;border-radius:10px;background:#e6f4ea;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)";
   btn.onclick = () => {
     const left = blue.filter(x => !done(x)).length; const tBad = tCells.filter(x => x._tBad).length;
     const warn = [left ? `파란 칸 ${left}개` : "", tBad ? `T 개수 안 맞는 칸 ${tBad}개` : ""].filter(Boolean).join(", ");
@@ -300,7 +357,7 @@ const addStartBtn = () => {
   sb.id = "theme-start-btn";
   sb.textContent = "테마통계";
   sb.title = "누르면 실행 · 끌어서 위치 이동";
-  sb.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:99999;padding:12px 20px;font-size:16px;font-weight:bold;border:1px solid #ce93d8;border-radius:12px;background:#7b1fa2;color:#fff;cursor:grab;box-shadow:0 3px 10px rgba(0,0,0,.25);user-select:none;touch-action:none";
+  sb.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:99999;padding:12px 20px;font-size:16px;font-weight:bold;border:1px solid #ddd3ee;border-radius:12px;background:#ede7f6;color:#5e4a7a;cursor:grab;box-shadow:0 2px 8px rgba(120,100,160,.18);user-select:none;touch-action:none";
   try { const p = JSON.parse(localStorage.getItem("themeStatBtnPos") || "null"); if (p) { sb.style.left = Math.min(p.x, window.innerWidth - 60) + "px"; sb.style.top = Math.min(p.y, window.innerHeight - 40) + "px"; sb.style.right = "auto"; sb.style.bottom = "auto"; } } catch (e) {}
   sb.addEventListener("pointerdown", e => {
     const r = sb.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top, sx = e.clientX, sy = e.clientY;
