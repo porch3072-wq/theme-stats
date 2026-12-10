@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      1.9.0
+// @version      1.9.1
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크)
 // @match        *://smmate.com/*
 // @match        *://*.smmate.com/*
@@ -376,11 +376,10 @@ const run = () => {
     const s = r1(k.cells.reduce((t, td) => t + scoreOf(td), 0));
     if (!k.tag) { k.tag = document.createElement("div"); k.tag.className = "theme-score-tag"; k.tag.style.cssText = "display:block;width:fit-content;clear:both;font-size:12px;line-height:1.3;font-weight:bold;color:#6a1b9a;background:#f3e5f5;border:1px solid #ce93d8;border-radius:3px;padding:0 4px;margin-top:1px;white-space:nowrap;writing-mode:horizontal-tb;word-break:keep-all"; k.target.appendChild(k.tag); }
     k.tag.textContent = `합계 ${s}점`;
-    // 라인 전체 테마 체크 완료 → '완료' 도장 (안 채운 파란 칸 없음 + T 개수 모두 맞음 + 체크된 칸 1개 이상)
-    const blueLeft = k.cells.some(td => blue.includes(td) && !((td._themes || []).length || (td._famIn || []).length));
-    const tLeft = k.cells.some(td => td._tBad);
+    // 라인 전체 테마 체크 완료 → '완료' 도장 (남은 칸 없음 + 체크된 칸 1개 이상). '패스'로 건너뛴 칸은 제외
+    const blockers = k.cells.filter(td => !td._skip && ((blue.includes(td) && !((td._themes || []).length || (td._famIn || []).length)) || td._tBad));
     const hasAny = k.cells.some(td => scoreOf(td) > 0 || (td._found || []).length || (td._themes || []).length);
-    const complete = hasAny && !blueLeft && !tLeft;
+    const complete = hasAny && !blockers.length;
     if (complete && !k.stamp) {
       k.stamp = document.createElement("div");
       k.stamp.textContent = "완료";
@@ -388,6 +387,24 @@ const run = () => {
       k.stamp.style.cssText = "display:inline-block;margin:3px 0 1px;padding:1px 7px;font-size:14px;font-weight:900;letter-spacing:2px;color:#d93636;border:2.5px solid #d93636;border-radius:6px;transform:rotate(-8deg);opacity:.85;background:rgba(255,255,255,.6);white-space:nowrap;writing-mode:horizontal-tb;font-family:'Malgun Gothic',sans-serif;box-shadow:inset 0 0 0 1px rgba(217,54,54,.35)";
       k.target.appendChild(k.stamp);
     } else if (!complete && k.stamp) { k.stamp.remove(); k.stamp = null; }
+    // 미완료면 '남은 N칸' 표시 → 누르면 남은 칸 깜빡 표시
+    if (!complete && hasAny) {
+      if (!k.left) {
+        k.left = document.createElement("div");
+        k.left.style.cssText = "display:block;width:fit-content;margin-top:1px;font-size:11px;font-weight:bold;color:#9a8fb0;cursor:pointer;white-space:nowrap;writing-mode:horizontal-tb;text-decoration:underline dotted";
+        k.left.title = "누르면 아직 안 끝난 칸을 보여줘요";
+        k.left.addEventListener("click", e => {
+          e.preventDefault(); e.stopPropagation();
+          const list = k._blockers || [];
+          list.forEach(td => { td._flashSave = td._flashSave || td.style.getPropertyValue("box-shadow"); td.style.setProperty("box-shadow", "inset 0 0 0 3px #f5b68a", "important"); });
+          if (list[0]) list[0].scrollIntoView({block: "center", behavior: "smooth"});
+          setTimeout(() => list.forEach(td => { td._flashSave ? td.style.setProperty("box-shadow", td._flashSave) : td.style.removeProperty("box-shadow"); td._flashSave = null; }), 2500);
+        }, true);
+        k.target.appendChild(k.left);
+      }
+      k._blockers = blockers;
+      k.left.textContent = `남은 ${blockers.length}칸`;
+    } else if (k.left) { k.left.remove(); k.left = null; }
   });
   updateScores();
   const hLabel = td => { const hl = [...(td._hashIn || [])]; const ml = [...(td._memIn || [])]; return td._themes.map(t => { const mi = ml.indexOf(t); if (mi >= 0) { ml.splice(mi, 1); return `${t}(기념컷)`; } const h = hl.indexOf(t); if (h >= 0) { hl.splice(h, 1); return `${t}(형제)`; } return t; }); };
@@ -409,10 +426,15 @@ const run = () => {
     const cur = [...aLabel(td), ...(td._exList || []).map(famName), ...hLabel(td), ...td._famIn.map(famName)];
     const now = cur.length ? `\n지금 이 칸: ${cur.join(", ")}` : "";
     const need = td._tExp ? `\n이 칸은 ${td._tExp}T (이름 ${td._tExp}개 필요)` : "";
-    const ans = prompt(`추가할 테마 이름/별칭 (여러 개는 쉼표로)\n가족테마도 입력 가능 (체크만, 통계 제외)\n개인테마 앞에 # 붙이면 +0.5점 (형제)\n별채·파티는 1T·1점, 뒤에 (기념컷) 붙이면 2T·2점\n점수 직접 지정: 5점 / 원래 점수로: -점\n빼려면 -이름, 전부 지우려면 0${need}${td._ovr != null ? `\n지금 점수 직접 지정됨: ${td._ovr}점` : ""}${now}`, "");
+    const ans = prompt(`추가할 테마 이름/별칭 (여러 개는 쉼표로)\n가족테마도 입력 가능 (체크만, 통계 제외)\n개인테마 앞에 # 붙이면 +0.5점 (형제)\n별채·파티는 1T·1점, 뒤에 (기념컷) 붙이면 2T·2점\n점수 직접 지정: 5점 / 원래 점수로: -점\n빼려면 -이름, 전부 지우려면 0\n대기·메모 칸처럼 테마 없는 칸은: 패스 (완료 계산에서 제외)${need}${td._ovr != null ? `\n지금 점수 직접 지정됨: ${td._ovr}점` : ""}${now}`, "");
     if (ans === null || !ans.trim()) return;
     const msg = []; let bad = [];
-    if (ans.trim() === "0") {
+    if (["패스", "pass", "x", "X"].includes(ans.trim())) {
+      td._skip = !td._skip;
+      td.style.opacity = td._skip ? ".55" : "";
+      msg.push(td._skip ? "⏭ 이 칸은 패스 (완료 계산에서 제외)" : "↩️ 패스 해제");
+    } else if (ans.trim() === "0") {
+      if (td._skip) { td._skip = false; td.style.opacity = ""; }
       (td._found || []).forEach(t => { res[t]--; msg.push(`↩️ ${t} -1 → 지금 ${res[t]}회`); });
       (td._exList || []).forEach(w => msg.push(`↩️ ${famName(w)} 체크 해제`));
       if (td._found) td._found = []; td._memAuto = []; td._hash = []; td._exList = [];
