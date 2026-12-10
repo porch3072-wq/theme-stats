@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      1.7.0
+// @version      1.8.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크)
 // @match        *://smmate.com/*
 // @match        *://*.smmate.com/*
@@ -80,7 +80,7 @@ const run = () => {
   resetBtn.onclick = e => { e.stopPropagation(); order = null; store.set("themeStatOrder", null); renderPop(); toast("순서를 횟수순으로 되돌렸어요", true); };
   const popHint = document.createElement("div");
   popHint.textContent = "이름 클릭: 해당 칸 주황 표시 · ⠿ 끌기: 순서 변경";
-  // 점수 표시 온/오프 스위치 ('테마통계')
+  // 점수 표시 온/오프 스위치 ('촬마')
   let scoreOn = store.get("themeStatScoreOn", true) !== false;
   const scoreStyle = () => {
     let st = document.getElementById("theme-score-style");
@@ -89,7 +89,7 @@ const run = () => {
   };
   scoreStyle();
   const swWrap = document.createElement("label");
-  const swText = document.createElement("span"); swText.textContent = "테마통계";
+  const swText = document.createElement("span"); swText.textContent = "촬마";
   const swTrack = document.createElement("span"), swKnob = document.createElement("span");
   swTrack.appendChild(swKnob); swWrap.append(swText, swTrack);
   swWrap.title = "각 칸 점수와 맨 위 합계 보이기/숨기기";
@@ -519,7 +519,7 @@ const addStartBtn = () => {
   const setLockUi = () => {
     lock.textContent = wrap._unlocked ? "🔓" : "🔒";
     lock.title = wrap._unlocked ? "다시 잠그면 지금 위치로 고정·저장" : "자물쇠를 풀면 버튼을 끌어서 옮길 수 있어요";
-    lock.style.cssText = `position:absolute;top:-6px;left:-8px;width:18px;height:18px;padding:0;font-size:10px;line-height:1;border-radius:50%;border:1px solid #d6c8f0;background:${wrap._unlocked ? "#fff3c4" : "#fff"};cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.15);display:flex;align-items:center;justify-content:center`;
+    lock.style.cssText = `position:absolute;top:-6px;left:-8px;width:18px;height:18px;padding:0;font-size:10px;line-height:1;border-radius:50%;border:1px solid #d6c8f0;background:${wrap._unlocked ? "#fff3c4" : "#fff"};cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.15);display:${wrap._unlocked || wrap._hover ? "flex" : "none"};align-items:center;justify-content:center`;
     sb.style.cursor = wrap._unlocked ? "grab" : "pointer";
     sb.style.outline = wrap._unlocked ? "2px dashed #b9a3e3" : "none";
   };
@@ -557,6 +557,9 @@ const addStartBtn = () => {
     sb.addEventListener("pointermove", mv); sb.addEventListener("pointerup", up);
     e.preventDefault();
   });
+  // 자물쇠는 평소 숨김, 마우스 올리면 표시 (풀려 있을 땐 계속 표시)
+  wrap.addEventListener("mouseenter", () => { wrap._hover = true; setLockUi(); });
+  wrap.addEventListener("mouseleave", () => { wrap._hover = false; setLockUi(); });
   wrap.append(sb, lock);
   setLockUi();
   document.body.appendChild(wrap);
