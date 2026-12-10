@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      1.0.1
+// @version      1.1.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 엑셀 저장)
 // @match        *://*/*
 // @noframes
@@ -46,62 +46,103 @@ const run = () => {
   
   /* ===== 통계 팝업 (새로 추가) ===== */
   ["theme-stat-pop", "theme-stat-open"].forEach(id => { const o = document.getElementById(id); if (o) o.remove(); });
+  const POP_W = 280;
   const pop = document.createElement("div");
   pop.id = "theme-stat-pop";
-  pop.style.cssText = "position:fixed;top:70px;right:20px;z-index:99998;width:230px;max-height:75vh;display:flex;flex-direction:column;background:#fff;border:1px solid #ce93d8;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.2);font-size:13px;color:#222;font-family:inherit";
+  pop.style.cssText = `position:fixed;top:70px;left:${Math.max(0, window.innerWidth - POP_W - 20)}px;z-index:99998;width:${POP_W}px;height:65vh;min-width:200px;min-height:150px;resize:both;overflow:hidden;display:flex;flex-direction:column;background:#fff;border:1px solid #ce93d8;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.22);font-size:14px;line-height:1.4;color:#222;font-family:'Malgun Gothic','맑은 고딕',sans-serif`;
   const popHead = document.createElement("div");
-  popHead.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#f3e5f5;border-bottom:1px solid #ce93d8;border-radius:10px 10px 0 0;font-weight:bold;color:#6a1b9a;cursor:move;user-select:none";
+  popHead.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#7b1fa2;color:#fff;font-weight:bold;font-size:15px;cursor:move;user-select:none;flex:none";
   const popTitle = document.createElement("span");
   const popClose = document.createElement("button");
   popClose.textContent = "✕";
   popClose.title = "닫기";
-  popClose.style.cssText = "border:none;background:transparent;font-size:15px;font-weight:bold;color:#6a1b9a;cursor:pointer;padding:0 2px";
+  popClose.style.cssText = "border:none;background:transparent;font-size:17px;font-weight:bold;color:#fff;cursor:pointer;padding:0 2px;line-height:1";
   popHead.append(popTitle, popClose);
+  const popHint = document.createElement("div");
+  popHint.style.cssText = "flex:none;padding:6px 12px;font-size:12px;color:#666;background:#faf5fc;border-bottom:1px solid #eee";
+  popHint.textContent = "테마 이름을 누르면 해당 칸이 주황색으로 표시돼요 · 오른쪽 아래 모서리를 끌면 크기 조절";
   const popBody = document.createElement("div");
-  popBody.style.cssText = "overflow-y:auto;padding:4px 0";
-  pop.append(popHead, popBody);
+  popBody.style.cssText = "flex:1;overflow-y:auto;padding:2px 0";
+  pop.append(popHead, popHint, popBody);
   document.body.appendChild(pop);
   const popOpen = document.createElement("button");
   popOpen.id = "theme-stat-open";
   popOpen.textContent = "📊 테마 통계";
-  popOpen.style.cssText = "position:fixed;right:20px;bottom:76px;z-index:99999;padding:10px 16px;font-size:14px;border:1px solid #ce93d8;border-radius:10px;background:#f3e5f5;color:#6a1b9a;font-weight:bold;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15);display:none";
+  popOpen.style.cssText = "position:fixed;right:20px;bottom:80px;z-index:99999;padding:11px 18px;font-size:15px;border:1px solid #ce93d8;border-radius:10px;background:#f3e5f5;color:#6a1b9a;font-weight:bold;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15);display:none";
   document.body.appendChild(popOpen);
   popClose.onclick = e => { e.stopPropagation(); pop.style.display = "none"; popOpen.style.display = "block"; };
   popOpen.onclick = e => { e.stopPropagation(); pop.style.display = "flex"; popOpen.style.display = "none"; };
   popHead.addEventListener("mousedown", e => {
     if (e.target === popClose) return;
     const r = pop.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
-    const mv = ev => { pop.style.left = Math.max(0, ev.clientX - dx) + "px"; pop.style.top = Math.max(0, ev.clientY - dy) + "px"; pop.style.right = "auto"; };
+    const mv = ev => { pop.style.left = Math.max(0, ev.clientX - dx) + "px"; pop.style.top = Math.max(0, ev.clientY - dy) + "px"; };
     const up = () => { document.removeEventListener("mousemove", mv); document.removeEventListener("mouseup", up); };
     document.addEventListener("mousemove", mv); document.addEventListener("mouseup", up); e.preventDefault();
   });
+  // 테마 이름 클릭 → 그 테마가 들어간 칸 주황색 표시
+  let selTheme = null; const hlCells = [];
+  const clearHl = () => {
+    hlCells.splice(0).forEach(td => {
+      const [bg, bgP, ol, olP] = td._hlSave;
+      bg ? td.style.setProperty("background", bg, bgP) : td.style.removeProperty("background");
+      ol ? td.style.setProperty("outline", ol, olP) : td.style.removeProperty("outline");
+      td._hlSave = null;
+    });
+  };
+  const applyHl = (scroll) => {
+    clearHl();
+    if (!selTheme) return 0;
+    [...blue, ...fixCells].filter((td, i, arr) => arr.indexOf(td) === i && [...(td._found || []), ...(td._themes || [])].includes(selTheme)).forEach(td => {
+      td._hlSave = [td.style.getPropertyValue("background"), td.style.getPropertyPriority("background"), td.style.getPropertyValue("outline"), td.style.getPropertyPriority("outline")];
+      td.style.setProperty("background", "#ffcc80", "important");
+      td.style.setProperty("outline", "3px solid #ef6c00", "important");
+      hlCells.push(td);
+    });
+    if (scroll && hlCells[0]) hlCells[0].scrollIntoView({block: "center", behavior: "smooth"});
+    return hlCells.length;
+  };
   let lastRes = {};
   const renderPop = () => {
     const rows = Object.entries(res).sort((x, y) => y[1] - x[1]);
     const total = rows.reduce((s, [, n]) => s + n, 0);
-    popTitle.textContent = `📊 테마 통계 (합계 ${total})`;
+    const max = Math.max(1, ...rows.map(([, n]) => n));
+    popTitle.textContent = `📊 테마 통계 · 합계 ${total}`;
     popBody.innerHTML = "";
-    rows.forEach(([t, n]) => {
+    rows.forEach(([t, n], idx) => {
       const row = document.createElement("div");
       const changed = lastRes[t] != null && lastRes[t] !== n;
-      row.style.cssText = `display:flex;justify-content:space-between;padding:3px 10px;border-bottom:1px solid #f0f0f0;${n ? "" : "color:#bbb;"}${changed ? "background:#fff3c4;" : ""}`;
+      const sel = t === selTheme;
+      const base = sel ? "#ffe0b2" : changed ? "#fff3c4" : idx % 2 ? "#fafafa" : "#fff";
+      const bar = n ? `linear-gradient(90deg,${sel ? "#ffcc80" : "#e1bee7"} ${Math.round(n / max * 100)}%,transparent 0)` : "none";
+      row.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;border-bottom:1px solid #eee;cursor:pointer;background-color:${base};${n ? "" : "color:#aaa;"}${sel ? "font-weight:bold;box-shadow:inset 4px 0 0 #ef6c00;" : ""}`;
       const c1 = document.createElement("span"), c2 = document.createElement("span");
-      c1.textContent = t; c2.textContent = n; c2.style.fontWeight = "bold";
+      c1.textContent = t;
+      c1.style.cssText = `flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 4px;border-radius:4px;background-image:${bar}`;
+      c2.textContent = n;
+      c2.style.cssText = `font-weight:bold;font-size:15px;min-width:28px;text-align:right;font-variant-numeric:tabular-nums;${n ? "color:#4a148c;" : ""}`;
+      row.title = `${t}: ${n}회 (누르면 해당 칸 표시)`;
+      row.onclick = e => {
+        e.stopPropagation();
+        selTheme = selTheme === t ? null : t;
+        const cnt = applyHl(true);
+        renderPop();
+        if (selTheme) toast(cnt ? `🟧 ${t} 들어간 칸 ${cnt}개 표시` : `${t} 들어간 칸이 없어요`, !!cnt);
+      };
       row.append(c1, c2); popBody.appendChild(row);
     });
     lastRes = {...res};
   };
   /* ===== 팝업 끝 ===== */
   
-  const show = () => { console.table(Object.entries(res).map(([테마, 횟수]) => ({테마, 횟수})).sort((x, y) => y.횟수 - x.횟수)); renderPop(); };
+  const show = () => { console.table(Object.entries(res).map(([테마, 횟수]) => ({테마, 횟수})).sort((x, y) => y.횟수 - x.횟수)); if (selTheme) applyHl(false); renderPop(); };
   const oldT = document.getElementById("theme-toast"); if (oldT) oldT.remove();
   const toastEl = document.createElement("div"); toastEl.id = "theme-toast";
   toastEl.style.cssText = "position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:100000;padding:12px 22px;font-size:16px;font-weight:bold;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.2);display:none;white-space:pre-line;text-align:center";
   document.body.appendChild(toastEl);
   let toastTimer;
   const toast = (msg, good) => { toastEl.textContent = msg; toastEl.style.background = good ? "#e6f4ea" : "#fdecef"; toastEl.style.border = good ? "1px solid #9fd3ae" : "1px solid #f2b8c6"; toastEl.style.display = "block"; clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.style.display = "none", 2500); };
-  const exTag = ex => { const tag = document.createElement("div"); tag.textContent = ex.map(w => `✔ ${famName(w)}`).join("  "); tag.style.cssText = "font-size:11px;font-weight:bold;color:#2e7d4f;margin-top:2px"; return tag; };
-  const checkTag = list => { const tag = document.createElement("div"); tag.textContent = list.map(t => `✔ ${t}`).join("  "); tag.style.cssText = "font-size:11px;font-weight:bold;color:#2e7d4f;margin-top:2px"; return tag; };
+  const exTag = ex => { const tag = document.createElement("div"); tag.textContent = ex.map(w => `✔ ${famName(w)}`).join("  "); tag.style.cssText = "font-size:12.5px;line-height:1.35;font-weight:bold;color:#1b5e20;margin-top:2px"; return tag; };
+  const checkTag = list => { const tag = document.createElement("div"); tag.textContent = list.map(t => `✔ ${t}`).join("  "); tag.style.cssText = "font-size:12.5px;line-height:1.35;font-weight:bold;color:#1b5e20;margin-top:2px"; return tag; };
   const TRE = /(\d+)\s*T(?![a-z])/;
   const tCells = [];
   const checkT = (td, n) => { const count = td._tExp && n < td._tExp ? n + Math.min(td._ex || 0, td._tExp - n) : n; if (td._tTag) { td._tTag.remove(); td._tTag = null; } td.style.boxShadow = ""; td._tBad = false; if (!td._tExp) return; if (count !== td._tExp) { td._tBad = true; td.style.setProperty("box-shadow", "inset 0 0 0 2px #fb8c00", "important"); const tag = document.createElement("div"); tag.textContent = `⚠ ${td._tExp}T인데 ${count}개`; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e65100;background:#fff3e0;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); td._tTag = tag; } };
@@ -144,8 +185,7 @@ const run = () => {
     }
     if (!vis || isEmptyCell(vis) || /촬영마무리|인원및할일체크|점심이/.test(ns(vis))) { if (!(col && td === col.target)) mkExtra(td); if (isHash) markHash(td); return; }
     if (/주니어|대가족|리마인드/.test(ns(hidden(td)))) { mkExtra(td); checkT(td, 0); if (isOr) markOr(td); if (isHash) markHash(td); return; }
-    td.style.setProperty("background", td._fam ? "transparent" : "#e8f1fb", "important");
-    td.style.setProperty("outline", td._fam ? "2px solid #4fc3f7" : "1px solid #a9c4e6", "important");
+    if (td._fam) { td.style.setProperty("background", "transparent", "important"); td.style.setProperty("outline", "2px solid #4fc3f7", "important"); }
     td.style.cursor = "pointer"; td._themes = []; td._famIn = []; td._count = 0; blue.push(td); checkT(td, 0);
     if (isOr) markOr(td); if (isHash) markHash(td);
   });
@@ -170,12 +210,12 @@ const run = () => {
     if (td._autoCell) { td._auto = td._found.length; td._ex = td._exList.length; if (td._foundEl) td._foundEl.textContent = aLabel(td).map(t => `✔ ${t}`).join("  "); if (td._exEl) td._exEl.textContent = td._exList.map(w => `✔ ${famName(w)}`).join("  "); td._count = td._auto + n + (td._memAuto || []).length; checkT(td, td._count); return; }
     const line = l => td._or ? OR_LINE : l;
     if (n) { td.style.setProperty("background", td._fam ? "transparent" : "#e6f4ea", "important"); td.style.setProperty("outline", line(td._fam ? "2px solid #4fc3f7" : "1px solid #9fd3ae"), "important"); td.title = all.join(", "); }
-    else { td.style.setProperty("background", td._fam ? "transparent" : "#e8f1fb", "important"); td.style.setProperty("outline", line(td._fam ? "2px solid #4fc3f7" : "1px solid #a9c4e6"), "important"); td.title = ""; }
+    else { if (td._fam) { td.style.setProperty("background", "transparent", "important"); td.style.setProperty("outline", line("2px solid #4fc3f7"), "important"); } else { td.style.removeProperty("background"); if (td._or) td.style.setProperty("outline", OR_LINE, "important"); else td.style.removeProperty("outline"); } td.title = ""; }
     td._count = n; checkT(td, n);
   };
   const done = x => x._themes.length || x._famIn.length;
   [...blue, ...fixCells].forEach(td => td.addEventListener("click", e => {
-    e.preventDefault(); e.stopPropagation();
+    e.preventDefault(); e.stopPropagation(); clearHl();
     td._hashIn = td._hashIn || []; td._memIn = td._memIn || [];
     const cur = [...aLabel(td), ...(td._exList || []).map(famName), ...hLabel(td), ...td._famIn.map(famName)];
     const now = cur.length ? `\n지금 이 칸: ${cur.join(", ")}` : "";
@@ -235,7 +275,7 @@ const run = () => {
   }, true));
   const old = document.getElementById("theme-xlsx-btn"); if (old) old.remove();
   const btn = document.createElement("button"); btn.id = "theme-xlsx-btn"; btn.textContent = "📥 엑셀로 저장";
-  btn.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:99999;padding:12px 18px;font-size:15px;border:1px solid #9fd3ae;border-radius:10px;background:#e6f4ea;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)";
+  btn.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:99999;padding:12px 18px;font-size:15px;font-weight:bold;color:#1b5e20;border:1px solid #9fd3ae;border-radius:10px;background:#e6f4ea;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)";
   btn.onclick = () => {
     const left = blue.filter(x => !done(x)).length; const tBad = tCells.filter(x => x._tBad).length;
     const warn = [left ? `파란 칸 ${left}개` : "", tBad ? `T 개수 안 맞는 칸 ${tBad}개` : ""].filter(Boolean).join(", ");
@@ -259,8 +299,28 @@ const addStartBtn = () => {
   const sb = document.createElement("button");
   sb.id = "theme-start-btn";
   sb.textContent = "테마통계";
-  sb.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:99999;padding:10px 16px;font-size:14px;font-weight:bold;border:1px solid #ce93d8;border-radius:10px;background:#f3e5f5;color:#6a1b9a;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)";
-  sb.onclick = () => { sb.remove(); run(); };
+  sb.title = "누르면 실행 · 끌어서 위치 이동";
+  sb.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:99999;padding:12px 20px;font-size:16px;font-weight:bold;border:1px solid #ce93d8;border-radius:12px;background:#7b1fa2;color:#fff;cursor:grab;box-shadow:0 3px 10px rgba(0,0,0,.25);user-select:none;touch-action:none";
+  try { const p = JSON.parse(localStorage.getItem("themeStatBtnPos") || "null"); if (p) { sb.style.left = Math.min(p.x, window.innerWidth - 60) + "px"; sb.style.top = Math.min(p.y, window.innerHeight - 40) + "px"; sb.style.right = "auto"; sb.style.bottom = "auto"; } } catch (e) {}
+  sb.addEventListener("pointerdown", e => {
+    const r = sb.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top, sx = e.clientX, sy = e.clientY;
+    let moved = false;
+    sb.setPointerCapture(e.pointerId); sb.style.cursor = "grabbing";
+    const mv = ev => {
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
+      moved = true;
+      sb.style.left = Math.max(0, Math.min(window.innerWidth - r.width, ev.clientX - dx)) + "px";
+      sb.style.top = Math.max(0, Math.min(window.innerHeight - r.height, ev.clientY - dy)) + "px";
+      sb.style.right = "auto"; sb.style.bottom = "auto";
+    };
+    const up = () => {
+      sb.removeEventListener("pointermove", mv); sb.removeEventListener("pointerup", up); sb.style.cursor = "grab";
+      if (moved) { const q = sb.getBoundingClientRect(); try { localStorage.setItem("themeStatBtnPos", JSON.stringify({x: q.left, y: q.top})); } catch (e) {} }
+      else { sb.remove(); run(); }
+    };
+    sb.addEventListener("pointermove", mv); sb.addEventListener("pointerup", up);
+    e.preventDefault();
+  });
   document.body.appendChild(sb);
   return true;
 };
