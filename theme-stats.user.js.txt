@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      1.0.0
+// @version      1.0.1
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 엑셀 저장)
 // @match        *://*/*
 // @noframes
@@ -10,10 +10,10 @@
 // @updateURL    https://raw.githubusercontent.com/porch3072-wq/theme-stats/main/theme-stats.user.js
 // @downloadURL  https://raw.githubusercontent.com/porch3072-wq/theme-stats/main/theme-stats.user.js
 // ==/UserScript==
- 
+
 (function () {
 'use strict';
- 
+
 const run = () => {
   const themes = {"가을동화":["가동"],"구름":[],"기로연":[],"달항아리":["달"],"돌상별채":["별채","전통"],"돌상안채":[],"돌쇠":[],"동백이":[],"동백포차":["포차","동백"],"드리밍":[],"러브스토리":["벌룬","피싱","레인보우","코튼","엘리펀트","돌스","포니","피아노"],"레빗가든":["레빗","래빗","래빗가든"],"레이첼":[],"로켓":[],"루브르":[],"뤼미에르 블랑슈":["르미에르","뤼미에르","블랑슈"],"발레":[],"백달항아리":["백달"],"보름달":[],"봄날애":["봄날"],"블랑":[],"블러쉬 가든":["블러쉬"],"비밀의 화원":["화원"],"슈퍼스타":["슈스"],"아이스크림":["아크"],"애비뉴엘":["에비","에뉴"],"왕의 품격":["왕품"],"청오름":[],"캔디팝":[],"코코 앤 테디":["코코","테디"],"코티지":[],"크리미 모닝":["크리미"],"타이니 그린하우스":["타이니"],"토마토 수프":["토마토"],"파티돌상":["파티"],"퓨어플라워":["퓨플"],"피치 코랄 블로썸":["피치"],"핑크블랑":["핑블"],"해를 품은 달":["해품달"],"해피 바쓰":["바스","바쓰"],"행복상회":["행상"],"루즈 드 노엘":["루즈","노엘"],"솜사탕":["솜"],"은하수":["밀키웨이","밀키"]};
   const ns = s => s.replace(/\s/g, "");
@@ -248,18 +248,18 @@ const run = () => {
   show();
   toast(`✅ 통계 시작! 파란 칸 ${blue.length}개 · T 안 맞는 칸 ${tCells.filter(x => x._tBad).length}개 · or 칸 ${orCells.length}개 · # 칸 ${hashCells.length}개 · 계약가족·몬나니 칸 ${[...document.querySelectorAll("td")].filter(x => x._fam).length}개`, true);
 };
- 
+
 // Tampermonkey 메뉴에서 실행
 GM_registerMenuCommand("📊 테마통계 실행", run);
- 
+
 // '1-돌1' 제목칸이 있는 페이지에만 시작 버튼 표시
 const addStartBtn = () => {
   if (document.getElementById("theme-start-btn")) return true;
   if (!document.body || !/1\s*-\s*돌\s*1/.test(document.body.innerText)) return false;
   const sb = document.createElement("button");
   sb.id = "theme-start-btn";
-  sb.textContent = "▶ 테마통계 시작";
-  sb.style.cssText = "position:fixed;left:20px;bottom:20px;z-index:99999;padding:10px 16px;font-size:14px;font-weight:bold;border:1px solid #ce93d8;border-radius:10px;background:#f3e5f5;color:#6a1b9a;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)";
+  sb.textContent = "테마통계";
+  sb.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:99999;padding:10px 16px;font-size:14px;font-weight:bold;border:1px solid #ce93d8;border-radius:10px;background:#f3e5f5;color:#6a1b9a;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)";
   sb.onclick = () => { sb.remove(); run(); };
   document.body.appendChild(sb);
   return true;
@@ -268,4 +268,3 @@ let tries = 0;
 const timer = setInterval(() => { if (addStartBtn() || ++tries > 20) clearInterval(timer); }, 1500);
 addStartBtn();
 })();
- 
