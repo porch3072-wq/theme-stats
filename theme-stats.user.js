@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.1.0
+// @version      2.4.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크)
 // @match        *://smmate.com/*
 // @match        *://*.smmate.com/*
@@ -98,16 +98,19 @@ const run = () => {
   popBar.append(...skinBtns, swWrap, resetBtn);
   const popBody = document.createElement("div");
   // 설명서
-  const HELP = [
+  // '모두 지우기' 단어 (사람마다 설정, 브라우저에 저장)
+  let clearWord = String(store.get("themeStatClearWord", "0") || "0");
+  let resetWord = String(store.get("themeStatResetWord", "-점") || "-점");
+  const getHelp = () => [
     ["칸 수정 (칸 클릭 → 입력창)", [
       ["테마 입력하기", "칸 클릭 → '가동' 입력"],
       ["여러 개 입력하기", "칸 클릭 → '가동, 레빗' 입력"],
       ["형제 테마 입력하기", "칸 클릭 → '#가동' 입력"],
       ["기념컷 입력하기", "칸 클릭 → '별채(기념컷)' 입력"],
       ["하나만 지우기", "칸 클릭 → '-가동' 입력"],
-      ["모두 지우기", "칸 클릭 → '0' 입력"],
+      ["모두 지우기", "@clear"],
       ["점수 직접 정하기", "칸 클릭 → '5점' 입력"],
-      ["점수 되돌리기", "칸 클릭 → '-점' 입력"]]],
+      ["점수 되돌리기", "@reset"]]],
     ["통계창", [
       ["테마 칸 찾기", "테마 이름 클릭 → 주황색으로 표시"],
       ["순서 바꾸기", "⠿ 잡고 끌기"],
@@ -130,7 +133,30 @@ const run = () => {
     ttl.textContent = "📖 사용법";
     ttl.style.cssText = `font-weight:bold;font-size:15px;color:${S.num};margin-bottom:6px`;
     popHelp.appendChild(ttl);
-    HELP.forEach(([sec, items]) => {
+    // 모두 지우기 / 점수 되돌리기 단어는 설명서 줄에서 바로 바꿀 수 있음 (브라우저에 저장)
+    const badWord = (v, other) => !v || /[,，#]/.test(v) || ns(v) === ns(other) || /^\d+(\.\d+)?점$/.test(ns(v)) || lookup[ns(v)] || famLookup[ns(v)] || (/^-/.test(v) && (lookup[ns(v.slice(1))] || famLookup[ns(v.slice(1))]));
+    const wordInput = which => {
+      const wrap = document.createElement("span");
+      const inp = document.createElement("input");
+      inp.value = which === "clear" ? clearWord : resetWord;
+      inp.maxLength = 10;
+      inp.title = "원하는 단어로 바꾸고 엔터";
+      inp.style.cssText = `width:${Math.max(3, inp.value.length + 2)}em;padding:1px 5px;margin:0 2px;font-size:13px;font-weight:bold;text-align:center;border:1px dashed ${S.num};border-radius:5px;background:${S.bg};color:${S.num}`;
+      const commit = () => {
+        const v = inp.value.trim(), cur = which === "clear" ? clearWord : resetWord, other = which === "clear" ? resetWord : clearWord;
+        if (v === cur) return;
+        if (badWord(v, other)) { toast(`'${v}'는 테마 이름이나 다른 입력과 겹쳐서 쓸 수 없어요`, false); inp.value = cur; return; }
+        if (which === "clear") { clearWord = v; store.set("themeStatClearWord", v); } else { resetWord = v; store.set("themeStatResetWord", v); }
+        toast(`✅ ${which === "clear" ? "모두 지우기" : "점수 되돌리기"} 단어: '${v}'`, true);
+        applySkin();
+      };
+      inp.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); inp.blur(); } if (e.key === "Escape") { inp.value = which === "clear" ? clearWord : resetWord; inp.blur(); } };
+      inp.oninput = () => inp.style.width = Math.max(3, inp.value.length + 2) + "em";
+      inp.onblur = commit;
+      wrap.append(document.createTextNode("칸 클릭 → "), inp, document.createTextNode(" 입력 ✎"));
+      return wrap;
+    };
+    getHelp().forEach(([sec, items]) => {
       const h = document.createElement("div");
       h.textContent = sec;
       h.style.cssText = `font-weight:bold;color:${S.headTx};margin:10px 0 4px;padding:3px 8px;border-radius:6px;background:${S.hint};border:1px solid ${S.line}`;
@@ -139,7 +165,8 @@ const run = () => {
         const r = document.createElement("div");
         r.style.cssText = `padding:3px 4px 3px 8px;border-bottom:1px dashed ${S.line}`;
         const a = document.createElement("b"); a.textContent = k; a.style.color = S.num;
-        r.append(a, document.createTextNode(" : " + v));
+        if (v === "@clear" || v === "@reset") r.append(a, document.createTextNode(" : "), wordInput(v.slice(1)));
+        else r.append(a, document.createTextNode(" : " + v));
         popHelp.appendChild(r);
       });
     });
@@ -453,10 +480,10 @@ const run = () => {
     const cur = [...aLabel(td), ...(td._exList || []).map(famName), ...hLabel(td), ...td._famIn.map(famName)];
     const now = cur.length ? `\n지금 이 칸: ${cur.join(", ")}` : "";
     const need = td._tExp ? `\n이 칸은 ${td._tExp}T (이름 ${td._tExp}개 필요)` : "";
-    const ans = prompt(`추가할 테마 이름/별칭 (여러 개는 쉼표로)\n가족테마도 입력 가능 (체크만, 통계 제외)\n개인테마 앞에 # 붙이면 +0.5점 (형제)\n별채·파티는 1T·1점, 뒤에 (기념컷) 붙이면 2T·2점\n점수 직접 지정: 5점 / 원래 점수로: -점\n빼려면 -이름, 전부 지우려면 0${need}${td._ovr != null ? `\n지금 점수 직접 지정됨: ${td._ovr}점` : ""}${now}`, "");
+    const ans = prompt(`테마 입력 (사용법은 통계창 '설명서')${need}${td._ovr != null ? `\n지금 점수 직접 지정됨: ${td._ovr}점` : ""}${now}`, "");
     if (ans === null || !ans.trim()) return;
     const msg = []; let bad = [];
-    if (ans.trim() === "0") {
+    if (ns(ans) === ns(clearWord)) {
       (td._found || []).forEach(t => { res[t]--; msg.push(`↩️ ${t} -1 → 지금 ${res[t]}회`); });
       (td._exList || []).forEach(w => msg.push(`↩️ ${famName(w)} 체크 해제`));
       if (td._found) td._found = []; td._memAuto = []; td._hash = []; td._exList = [];
@@ -467,8 +494,8 @@ const run = () => {
     } else {
       ans.split(/[,，]/).map(s => s.trim()).filter(Boolean).forEach(s => {
         const sk = ns(s);
+        if (sk === ns(resetWord)) { td._ovr = null; msg.push("↩️ 원래 점수로 계산"); return; }
         if (/^\d+(\.\d+)?점$/.test(sk)) { td._ovr = parseFloat(sk); msg.push(`✎ 이 칸 점수 ${td._ovr}점으로 지정`); return; }
-        if (sk === "-점" || sk === "점") { td._ovr = null; msg.push("↩️ 원래 점수로 계산"); return; }
         const minus = s.startsWith("-");
         let body = (minus ? s.slice(1) : s).trim();
         const hm = body.match(/^@?\s*#\s*@?/); const hash = !!hm; if (hash) body = body.slice(hm[0].length);
