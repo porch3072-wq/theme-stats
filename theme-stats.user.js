@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.0.0
+// @version      2.1.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크)
 // @match        *://smmate.com/*
 // @match        *://*.smmate.com/*
@@ -71,7 +71,8 @@ const run = () => {
   const mkHeadBtn = (txt, title) => { const b = document.createElement("button"); b.textContent = txt; b.title = title; return b; };
   const popExt = mkHeadBtn("⧉", "창 밖으로 꺼내기 (별도 창)");
   const popClose = mkHeadBtn("✕", "닫기");
-  popHead.append(popTitle, popExt, popClose);
+  const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
+  popHead.append(popTitle, popHelpBtn, popExt, popClose);
   const popBar = document.createElement("div"); // 색 테마 + 순서 초기화
   const skinBtns = Object.entries(SKINS).map(([k, sk]) => { const b = document.createElement("button"); b.title = `${sk.name} 테마`; b.onclick = e => { e.stopPropagation(); skinKey = k; store.set("themeStatSkin", k); applySkin(); }; b._k = k; return b; });
   const resetBtn = document.createElement("button");
@@ -96,7 +97,54 @@ const run = () => {
   swWrap.onclick = e => { e.preventDefault(); e.stopPropagation(); scoreOn = !scoreOn; store.set("themeStatScoreOn", scoreOn); scoreStyle(); applySkin(); toast(scoreOn ? "점수·합계 표시 켬" : "점수·합계 표시 끔", true); };
   popBar.append(...skinBtns, swWrap, resetBtn);
   const popBody = document.createElement("div");
-  pop.append(popHead, popBar, popHint, popBody);
+  // 설명서
+  const HELP = [
+    ["칸 수정 (칸 클릭 → 입력창)", [
+      ["테마 입력하기", "칸 클릭 → '가동' 입력"],
+      ["여러 개 입력하기", "칸 클릭 → '가동, 레빗' 입력"],
+      ["형제 테마 입력하기", "칸 클릭 → '#가동' 입력"],
+      ["기념컷 입력하기", "칸 클릭 → '별채(기념컷)' 입력"],
+      ["하나만 지우기", "칸 클릭 → '-가동' 입력"],
+      ["모두 지우기", "칸 클릭 → '0' 입력"],
+      ["점수 직접 정하기", "칸 클릭 → '5점' 입력"],
+      ["점수 되돌리기", "칸 클릭 → '-점' 입력"]]],
+    ["통계창", [
+      ["테마 칸 찾기", "테마 이름 클릭 → 주황색으로 표시"],
+      ["순서 바꾸기", "⠿ 잡고 끌기"],
+      ["순서 되돌리기", "'횟수순' 클릭"],
+      ["창 밖으로 빼기", "⧉ 클릭 (되돌리기 ⇲)"],
+      ["크기 바꾸기", "모서리 잡고 끌기"],
+      ["색 바꾸기", "위쪽 ● 클릭"],
+      ["점수 숨기기", "'촬마' 스위치 끄기"]]],
+    ["경고 표시", [
+      ["⚠ 3T인데 2개", "입력한 테마 수가 T 수와 다름"],
+      ["⚠ OR / ⚠ #", "직접 확인이 필요한 칸"]]]
+  ];
+  const popHelp = document.createElement("div");
+  let helpOn = false;
+  popHelpBtn.onclick = e => { e.stopPropagation(); helpOn = !helpOn; applySkin(); };
+  const renderHelp = S => {
+    popHelp.innerHTML = "";
+    popHelp.style.cssText = `flex:1;overflow-y:auto;padding:8px 12px 12px;display:${helpOn ? "block" : "none"};font-size:13px;line-height:1.5`;
+    const ttl = document.createElement("div");
+    ttl.textContent = "📖 사용법";
+    ttl.style.cssText = `font-weight:bold;font-size:15px;color:${S.num};margin-bottom:6px`;
+    popHelp.appendChild(ttl);
+    HELP.forEach(([sec, items]) => {
+      const h = document.createElement("div");
+      h.textContent = sec;
+      h.style.cssText = `font-weight:bold;color:${S.headTx};margin:10px 0 4px;padding:3px 8px;border-radius:6px;background:${S.hint};border:1px solid ${S.line}`;
+      popHelp.appendChild(h);
+      items.forEach(([k, v]) => {
+        const r = document.createElement("div");
+        r.style.cssText = `padding:3px 4px 3px 8px;border-bottom:1px dashed ${S.line}`;
+        const a = document.createElement("b"); a.textContent = k; a.style.color = S.num;
+        r.append(a, document.createTextNode(" : " + v));
+        popHelp.appendChild(r);
+      });
+    });
+  };
+  pop.append(popHead, popBar, popHint, popBody, popHelp);
   const gripEls = [];
   [["nw", 0, 0], ["ne", 1, 0], ["sw", 0, 1], ["se", 1, 1]].forEach(([nm, rx, ry]) => {
     const h = document.createElement("div");
@@ -135,7 +183,10 @@ const run = () => {
     if (!pop.style.display) pop.style.display = "flex";
     if (ext) Object.assign(pop.style, {border: "none", borderRadius: "0", boxShadow: "none"});
     popHead.style.cssText = `display:flex;align-items:center;gap:8px;padding:10px 12px;background:${S.head};color:${S.headTx};border-bottom:1px solid ${S.border};font-weight:bold;font-size:15px;cursor:${ext ? "default" : "move"};user-select:none;flex:none`;
-    [popExt, popClose].forEach((b, i) => b.style.cssText = `border:none;background:transparent;font-size:17px;font-weight:bold;color:${S.headTx};opacity:.75;cursor:pointer;padding:0 2px;line-height:1;${i ? "" : "margin-left:auto"}`);
+    popHelpBtn.textContent = helpOn ? "← 통계" : "설명서";
+    popHelpBtn.title = helpOn ? "통계로 돌아가기" : "사용법 보기";
+    popHelpBtn.style.cssText = `margin-left:auto;font-size:12px;font-weight:bold;padding:2px 8px;border-radius:8px;cursor:pointer;background:${helpOn ? S.bg : "transparent"};color:${S.headTx};border:1px solid ${S.headTx}55;line-height:1.4`;
+    [popExt, popClose].forEach((b, i) => b.style.cssText = `border:none;background:transparent;font-size:17px;font-weight:bold;color:${S.headTx};opacity:.75;cursor:pointer;padding:0 2px;line-height:1;`);
     popBar.style.cssText = `flex:none;display:flex;align-items:center;gap:6px;padding:6px 12px;background:${S.hint};border-bottom:1px solid ${S.line}`;
     skinBtns.forEach(b => { const sk = SKINS[b._k]; b.style.cssText = `width:18px;height:18px;padding:0;border-radius:50%;cursor:pointer;background:${sk.dot};border:${b._k === skinKey ? `2px solid ${S.headTx}` : `1px solid ${S.border}`};box-shadow:${b._k === skinKey ? `0 0 0 2px ${S.bg}` : "none"}`; });
     swWrap.style.cssText = `margin-left:auto;display:flex;align-items:center;gap:5px;font-size:12px;font-weight:bold;color:${S.hintTx};cursor:pointer;user-select:none`;
@@ -143,7 +194,10 @@ const run = () => {
     swKnob.style.cssText = `position:absolute;top:2px;left:${scoreOn ? 16 : 2}px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s`;
     resetBtn.style.cssText = `margin-left:4px;font-size:12px;padding:2px 8px;border-radius:8px;cursor:pointer;background:transparent;color:${S.hintTx};border:1px solid ${S.border}`;
     popHint.style.cssText = `flex:none;padding:5px 12px;font-size:12px;color:${S.hintTx};background:${S.hint};border-bottom:1px solid ${S.line}`;
-    popBody.style.cssText = "flex:1;overflow-y:auto;padding:2px 0";
+    popBody.style.cssText = `flex:1;overflow-y:auto;padding:2px 0;display:${helpOn ? "none" : "block"}`;
+    popBar.style.display = helpOn ? "none" : "flex";
+    popHint.style.display = helpOn ? "none" : "block";
+    renderHelp(S);
     gripEls.forEach(h => { const [nm, rx, ry] = h._pos; h.style.cssText = `position:absolute;${ry ? "bottom" : "top"}:0;${rx ? "right" : "left"}:0;width:14px;height:14px;z-index:2;cursor:${nm}-resize;background:${ry ? `linear-gradient(${rx ? "135deg" : "225deg"},transparent 50%,${S.grip} 50%)` : "transparent"};display:${ext ? "none" : "block"}`; });
     popOpen.style.cssText = `position:fixed;right:20px;bottom:70px;z-index:99999;width:38px;height:38px;padding:0;align-items:center;justify-content:center;font-size:18px;line-height:1;border:1.5px solid ${S.border};border-radius:50%;background:${S.head};color:${S.headTx};cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15);display:${popOpen.style.display || "none"}`;
     placeAboveMag(popOpen);
@@ -180,8 +234,10 @@ const run = () => {
     ext = w;
     popExt.textContent = "⇲"; popExt.title = "페이지 안으로 되돌리기";
     applySkin();
-    w.addEventListener("pagehide", dockIn);
-    w.addEventListener("beforeunload", dockIn);
+    // 바깥 창을 닫으면 SM메이트 안으로 돌아오지 않고 그냥 닫힘 (📊 버튼으로 다시 열기)
+    const closedOutside = () => { if (!ext) return; dockIn(); pop.style.display = "none"; popOpen.style.display = "flex"; placeAboveMag(popOpen); };
+    w.addEventListener("pagehide", closedOutside);
+    w.addEventListener("beforeunload", closedOutside);
     return true;
   };
   popExt.onclick = e => { e.stopPropagation(); ext ? dockIn() : dockOut(); };
