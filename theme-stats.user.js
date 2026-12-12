@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.4.0
+// @version      2.5.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크)
 // @match        *://smmate.com/*
 // @match        *://*.smmate.com/*
@@ -46,6 +46,10 @@ const run = () => {
   const scan = s => { const found = [], ex = []; for (const [w, t] of allW) { const p = s.split(w); for (let i = 1; i < p.length; i++) (t ? found : ex).push(t || w); s = p.join("■"); } return {found, ex}; };
   const hidden = td => [td, ...td.querySelectorAll("*")].map(el => [...el.attributes].map(at => at.value).join(" ")).join(" ") + " " + td.textContent;
   const res = Object.fromEntries(Object.keys(themes).map(t => [t, 0]));
+  // 가족·형제 테마 중 통계표에도 넣는 것 (둘이좋아 = 둘좋)
+  res["둘이좋아"] = 0;
+  const STAT_EX = w => (w === "둘이좋아" || w === "둘좋") ? "둘이좋아" : null;
+  const exCount = (w, d) => { const k = STAT_EX(w); if (k) res[k] += d; };
   
   /* ===== 통계 팝업 ===== */
   ["theme-stat-pop", "theme-stat-open"].forEach(id => { const o = document.getElementById(id); if (o) o.remove(); });
@@ -292,7 +296,7 @@ const run = () => {
   const applyHl = (scroll) => {
     clearHl();
     if (!selTheme) return 0;
-    [...blue, ...fixCells].filter((td, i, arr) => arr.indexOf(td) === i && [...(td._found || []), ...(td._themes || [])].includes(selTheme)).forEach(td => {
+    [...blue, ...fixCells].filter((td, i, arr) => arr.indexOf(td) === i && [...(td._found || []), ...(td._themes || []), ...[...(td._exList || []), ...(td._famIn || [])].map(STAT_EX)].includes(selTheme)).forEach(td => {
       td._hlSave = [td.style.getPropertyValue("background"), td.style.getPropertyPriority("background"), td.style.getPropertyValue("outline"), td.style.getPropertyPriority("outline")];
       td.style.setProperty("background", "#ffe3cc", "important");
       td.style.setProperty("outline", "3px solid #f5b68a", "important");
@@ -410,7 +414,7 @@ const run = () => {
     if (!r.found.length) { const h = scan(hidden(td)); if (h.found.length) { r = h; fromHover++; } else if (!r.ex.length) r.ex = h.ex; }
     r.found = r.found.filter((t, i, arr) => !MEM.includes(t) || arr.indexOf(t) === i);
     td._memAuto = /기념컷/.test(ns(vis)) ? MEM.filter(t => r.found.includes(t)) : [];
-    td._exList = r.ex; td._ex = r.ex.length;
+    td._exList = r.ex; td._ex = r.ex.length; r.ex.forEach(w => exCount(w, 1));
     if (td._ex) { td._exEl = exTag(r.ex); td.appendChild(td._exEl); }
     const found = (r.found.length || r.ex.length) ? r.found : null;
     if (found) {
@@ -469,7 +473,7 @@ const run = () => {
     const n = td._themes.length + td._famIn.length + (td._memIn || []).length;
     if (td._autoCell) { td._auto = td._found.length; td._ex = td._exList.length; if (td._foundEl) td._foundEl.textContent = aLabel(td).map(t => `✔ ${t}`).join("  "); if (td._exEl) td._exEl.textContent = td._exList.map(w => `✔ ${famName(w)}`).join("  "); td._count = td._auto + n + (td._memAuto || []).length; checkT(td, td._count); return; }
     const line = l => td._or ? OR_LINE : l;
-    if (n) { td.style.setProperty("background", td._fam ? "transparent" : "#e6f4ea", "important"); if (td._fam) { if (td._or) td.style.setProperty("outline", OR_LINE, "important"); else td.style.removeProperty("outline"); } else td.style.setProperty("outline", line("1px solid #9fd3ae"), "important"); td.title = all.join(", "); }
+    if (n) { if (td._fam) td.style.setProperty("background", "transparent", "important"); else td.style.removeProperty("background"); if (td._or) td.style.setProperty("outline", OR_LINE, "important"); else td.style.removeProperty("outline"); td.title = all.join(", "); }
     else { if (td._fam) { td.style.setProperty("background", "transparent", "important"); if (td._or) td.style.setProperty("outline", OR_LINE, "important"); else td.style.removeProperty("outline"); } else { td.style.removeProperty("background"); if (td._or) td.style.setProperty("outline", OR_LINE, "important"); else td.style.removeProperty("outline"); } td.title = ""; }
     td._count = n; checkT(td, n);
   };
@@ -485,11 +489,11 @@ const run = () => {
     const msg = []; let bad = [];
     if (ns(ans) === ns(clearWord)) {
       (td._found || []).forEach(t => { res[t]--; msg.push(`↩️ ${t} -1 → 지금 ${res[t]}회`); });
-      (td._exList || []).forEach(w => msg.push(`↩️ ${famName(w)} 체크 해제`));
+      (td._exList || []).forEach(w => { exCount(w, -1); msg.push(`↩️ ${famName(w)} 체크 해제`); });
       if (td._found) td._found = []; td._memAuto = []; td._hash = []; td._exList = [];
       td._themes.forEach(t => { res[t]--; msg.push(`↩️ ${t} -1 → 지금 ${res[t]}회`); });
       td._themes = []; td._hashIn = []; td._memIn = [];
-      td._famIn.forEach(w => msg.push(`↩️ ${famName(w)} 체크 해제`)); td._famIn = [];
+      td._famIn.forEach(w => { exCount(w, -1); msg.push(`↩️ ${famName(w)} 체크 해제`); }); td._famIn = [];
       if (td._ovr != null) { td._ovr = null; msg.push("↩️ 직접 지정한 점수 해제"); }
     } else {
       ans.split(/[,，]/).map(s => s.trim()).filter(Boolean).forEach(s => {
@@ -506,8 +510,8 @@ const run = () => {
         const mem = isMem && (t === "돌상별채" || t === "파티돌상");
         if (!t) {
           const f = famLookup[key]; if (!f) { bad.push(s); return; }
-          if (minus) { const i = td._famIn.indexOf(f); const j = (td._exList || []).indexOf(f); if (i < 0 && j < 0) { bad.push(`${s}(이 칸에 없음)`); return; } if (i >= 0) td._famIn.splice(i, 1); else td._exList.splice(j, 1); msg.push(`↩️ ${famName(f)} 체크 해제`); }
-          else { td._famIn.push(f); msg.push(`✅ ${famName(f)} 체크 (통계 제외)`); }
+          if (minus) { const i = td._famIn.indexOf(f); const j = (td._exList || []).indexOf(f); if (i < 0 && j < 0) { bad.push(`${s}(이 칸에 없음)`); return; } if (i >= 0) td._famIn.splice(i, 1); else td._exList.splice(j, 1); exCount(f, -1); msg.push(`↩️ ${famName(f)} 체크 해제`); }
+          else { td._famIn.push(f); exCount(f, 1); msg.push(STAT_EX(f) ? `✅ ${famName(f)} +1 → 지금 ${res[STAT_EX(f)]}회` : `✅ ${famName(f)} 체크 (통계 제외)`); }
           return;
         }
         if (minus) {
