@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.5.0
+// @version      2.6.1
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크)
 // @match        *://smmate.com/*
 // @match        *://*.smmate.com/*
@@ -125,7 +125,8 @@ const run = () => {
       ["점수 숨기기", "'촬마' 스위치 끄기"]]],
     ["경고 표시", [
       ["⚠ 3T인데 2개", "입력한 테마 수가 T 수와 다름"],
-      ["⚠ OR / ⚠ #", "직접 확인이 필요한 칸"]]]
+      ["⚠ OR / ⚠ #", "직접 확인이 필요한 칸"],
+      ["📝 ✔ 테마", "칸에 이름이 없거나 모자라서 메모('촬영내용:' 줄, 없으면 첫 줄)에서 찾은 테마 (마우스 올리면 원문)"]]]
   ];
   const popHelp = document.createElement("div");
   let helpOn = false;
@@ -399,7 +400,23 @@ const run = () => {
   const isEmptyCell = v => { const toks = v.split(/[\s,，\/&+·()\[\]♥❤~\-]+/).filter(Boolean).filter(w => !/^[\d.:]+$/.test(w)); if (!toks.length) return true; return toks.length === 2 && toks.every(w => /^[가-힣]{2,4}$/.test(w)); };
   const blue = [], fixCells = [];
   const mkExtra = td => { td._autoCell = true; td._auto = 0; td._found = []; td._themes = []; td._famIn = []; td.style.cursor = "pointer"; fixCells.push(td); };
-  let fromHover = 0; const headCells = [];
+  let fromHover = 0, fromMemo = 0; const headCells = [];
+  // 메모는 바깥 칸(td.cc)의 onmouseover에 들어 있고, 글자는 그 안쪽 표의 가운데 칸에 있음 → 글자가 가장 긴 안쪽 칸 하나에만 적용
+  const memoLine = td => {
+    const host = td.closest("td[onmouseover]");
+    if (!host) return "";
+    if (host !== td) {
+      const main = [...host.querySelectorAll("td")].filter(x => !x.querySelector("td")).reduce((a, x) => (x.innerText || "").trim().length > (a ? (a.innerText || "").trim().length : -1) ? x : a, null);
+      if (main !== td) return "";
+    }
+    const om = host.getAttribute("onmouseover") || "";
+    const m = om.match(/촬영내용\s*[:：]\s*([^<'\n]*)/);
+    if (m && m[1].trim()) return m[1].trim();
+    // '촬영내용:'이 없으면 메모 첫 줄을 사용 (예: '토마토(재촬)')
+    const q = om.match(/'([\s\S]*)'\s*\)\s*;?\s*$/);
+    const first = q ? q[1].split(/<br\s*\/?>|\n/i).map(x => x.trim()).find(Boolean) : "";
+    return first || "";
+  };
   document.querySelectorAll("td").forEach(td => {
     if (td.querySelector("td") || !inside(td.getBoundingClientRect())) return;
     const col = colOf(td); if (col && td !== col.target) col.cells.push(td);
@@ -411,7 +428,17 @@ const run = () => {
     const isOr = OR.test(vis); const isHash = vis.includes("#");
     td._hash = vis.split("#").slice(1).map(p => { const rest = ns(p).replace(/^@+/, ""); const hit = pairs.find(([w]) => rest.startsWith(ns(w))); return hit ? hit[1] : null; }).filter(t => t && !MEM.includes(t));
     let r = scan(vis);
-    if (!r.found.length) { const h = scan(hidden(td)); if (h.found.length) { r = h; fromHover++; } else if (!r.ex.length) r.ex = h.ex; }
+    if (!r.found.length) {
+      // 칸에 테마 이름이 없으면 → 메모(마우스 올리면 뜨는 내용)의 '촬영내용:' 줄에서 먼저 찾기
+      const memo = memoLine(td), mr = memo ? scan(memo) : null;
+      if (mr && mr.found.length) { r = {found: mr.found, ex: r.ex.length ? r.ex : mr.ex}; td._fromMemo = memo; fromMemo++; }
+      else { const h = scan(hidden(td)); if (h.found.length) { r = h; fromHover++; } else if (!r.ex.length) r.ex = h.ex; }
+    } else if (td._tExp && r.found.length < td._tExp) {
+      // 칸에 적힌 테마가 T 수보다 적으면 → 메모의 '촬영내용:'에서 빠진 테마를 채움
+      const memo = memoLine(td), mr = memo ? scan(memo) : null;
+      const add = mr ? mr.found.filter(t => !r.found.includes(t)).slice(0, td._tExp - r.found.length) : [];
+      if (add.length) { r.found.push(...add); td._fromMemo = memo; fromMemo++; }
+    }
     r.found = r.found.filter((t, i, arr) => !MEM.includes(t) || arr.indexOf(t) === i);
     td._memAuto = /기념컷/.test(ns(vis)) ? MEM.filter(t => r.found.includes(t)) : [];
     td._exList = r.ex; td._ex = r.ex.length; r.ex.forEach(w => exCount(w, 1));
@@ -420,7 +447,7 @@ const run = () => {
     if (found) {
       found.forEach(t => res[t]++);
       if (td._fam) { td.style.setProperty("background", "transparent", "important"); }
-      if (found.length) { td._foundEl = checkTag(aLabel({_found: found, _memAuto: td._memAuto, _hash: td._hash})); td.appendChild(td._foundEl); }
+      if (found.length) { td._foundEl = checkTag(aLabel({_found: found, _memAuto: td._memAuto, _hash: td._hash})); if (td._fromMemo) { td._foundEl.textContent = "📝 " + td._foundEl.textContent; td._foundEl.title = `메모에서 찾음: 촬영내용:${td._fromMemo}`; } td.appendChild(td._foundEl); }
       td._gen = found.length; td._found = found; td._count = found.length + td._memAuto.length; checkT(td, td._count);
       td._autoCell = true; td._auto = found.length; td._themes = []; td._famIn = []; td.style.cursor = "pointer"; fixCells.push(td);
       if (isOr) markOr(td); if (isHash) markHash(td); return;
@@ -471,7 +498,7 @@ const run = () => {
     const all = [...hLabel(td).map(t => `✔ ${t}`), ...td._famIn.map(w => `✔ ${famName(w)}`)];
     if (all.length) { const tag = checkTag([]); tag.textContent = all.join("  "); td.appendChild(tag); td._tag = tag; }
     const n = td._themes.length + td._famIn.length + (td._memIn || []).length;
-    if (td._autoCell) { td._auto = td._found.length; td._ex = td._exList.length; if (td._foundEl) td._foundEl.textContent = aLabel(td).map(t => `✔ ${t}`).join("  "); if (td._exEl) td._exEl.textContent = td._exList.map(w => `✔ ${famName(w)}`).join("  "); td._count = td._auto + n + (td._memAuto || []).length; checkT(td, td._count); return; }
+    if (td._autoCell) { td._auto = td._found.length; td._ex = td._exList.length; if (td._foundEl) td._foundEl.textContent = (td._fromMemo && td._found.length ? "📝 " : "") + aLabel(td).map(t => `✔ ${t}`).join("  "); if (td._exEl) td._exEl.textContent = td._exList.map(w => `✔ ${famName(w)}`).join("  "); td._count = td._auto + n + (td._memAuto || []).length; checkT(td, td._count); return; }
     const line = l => td._or ? OR_LINE : l;
     if (n) { if (td._fam) td.style.setProperty("background", "transparent", "important"); else td.style.removeProperty("background"); if (td._or) td.style.setProperty("outline", OR_LINE, "important"); else td.style.removeProperty("outline"); td.title = all.join(", "); }
     else { if (td._fam) { td.style.setProperty("background", "transparent", "important"); if (td._or) td.style.setProperty("outline", OR_LINE, "important"); else td.style.removeProperty("outline"); } else { td.style.removeProperty("background"); if (td._or) td.style.setProperty("outline", OR_LINE, "important"); else td.style.removeProperty("outline"); } td.title = ""; }
@@ -541,7 +568,7 @@ const run = () => {
   applySkin();
   show();
   dockOut(true);
-  toast(`✅ 통계 시작! 파란 칸 ${blue.length}개 · T 안 맞는 칸 ${tCells.filter(x => x._tBad).length}개 · or 칸 ${orCells.length}개 · # 칸 ${hashCells.length}개 · 계약가족·몬나니 칸 ${[...document.querySelectorAll("td")].filter(x => x._fam).length}개`, true);
+  toast(`✅ 통계 시작! 메모에서 찾은 칸 ${fromMemo}개 · 파란 칸 ${blue.length}개 · T 안 맞는 칸 ${tCells.filter(x => x._tBad).length}개 · or 칸 ${orCells.length}개 · # 칸 ${hashCells.length}개 · 계약가족·몬나니 칸 ${[...document.querySelectorAll("td")].filter(x => x._fam).length}개`, true);
 };
 
 // Tampermonkey 메뉴에서 실행
