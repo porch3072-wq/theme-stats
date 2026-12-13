@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.8.1
+// @version      2.8.2
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -78,7 +78,12 @@ const run = () => {
   const popExt = mkHeadBtn("⧉", "창 밖으로 꺼내기 (별도 창)");
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
-  popHead.append(popTitle, popHelpBtn, popExt, popClose);
+  const SCRIPT_VER = "2.8.2";
+  const verEl = document.createElement("span");
+  try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
+  verEl.title = "테마통계 버전";
+  verEl.style.cssText = "font-size:11px;font-weight:normal;opacity:.6;margin-left:-2px;white-space:nowrap";
+  popHead.append(popTitle, verEl, popHelpBtn, popExt, popClose);
   const popBar = document.createElement("div"); // 색 테마 + 순서 초기화
   const skinBtns = Object.entries(SKINS).map(([k, sk]) => { const b = document.createElement("button"); b.title = `${sk.name} 테마`; b.onclick = e => { e.stopPropagation(); skinKey = k; store.set("themeStatSkin", k); applySkin(); }; b._k = k; return b; });
   const resetBtn = document.createElement("button");
