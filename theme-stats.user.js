@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.8.3
+// @version      2.8.4
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -78,7 +78,7 @@ const run = () => {
   const popExt = mkHeadBtn("⧉", "창 밖으로 꺼내기 (별도 창)");
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
-  const SCRIPT_VER = "2.8.3";
+  const SCRIPT_VER = "2.8.4";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
@@ -408,6 +408,7 @@ const run = () => {
   const blue = [], fixCells = [];
   const mkExtra = td => { td._autoCell = true; td._auto = 0; td._found = []; td._themes = []; td._famIn = []; td.style.cursor = "pointer"; fixCells.push(td); };
   let fromHover = 0, fromMemo = 0; const headCells = [];
+  const waitRows = [...document.querySelectorAll("td,th")].filter(c => !c.querySelector("td") && ns(c.textContent) === "촬영대기자").map(c => c.parentElement).filter(Boolean);
   // 메모는 바깥 칸(td.cc)의 onmouseover에 들어 있고, 글자는 그 안쪽 표의 가운데 칸에 있음 → 글자가 가장 긴 안쪽 칸 하나에만 적용
   const memoLine = td => {
     const host = td.closest("td[onmouseover]");
@@ -426,6 +427,7 @@ const run = () => {
   };
   document.querySelectorAll("td").forEach(td => {
     if (td.querySelector("td") || !inside(td.getBoundingClientRect())) return;
+    if (waitRows.some(r => r.contains(td))) return; // 맨 아래 '촬영 대기자' 줄은 체크·점수·통계 제외
     const col = colOf(td); if (col && td !== col.target) col.cells.push(td);
     const vis = td.innerText.trim(); td._raw = vis.replace(/\s+/g, " "); td._lines = vis.split(/\n/).map(x => x.trim()).filter(Boolean); td._hid = ns(hidden(td)); headCells.push(td);
     const m = vis.match(TRE); td._tExp = m ? +m[1] : 0;
@@ -540,7 +542,7 @@ const run = () => {
     host.addEventListener("mouseenter", () => { host._shSave = host.style.getPropertyValue("box-shadow"); host.style.setProperty("box-shadow", HOVER_SH, "important"); });
     host.addEventListener("mouseleave", () => { host._shSave ? host.style.setProperty("box-shadow", host._shSave) : host.style.removeProperty("box-shadow"); host._shSave = null; });
     // 상세 페이지 이동은 칸 왼쪽 위 작은 ↗ 버튼으로
-    if (host.hasAttribute("onclick") && !host.querySelector(":scope > .theme-go-btn")) {
+    if (/\bsv\s*\(/.test(host.getAttribute("onclick") || "") && !host.querySelector(":scope > .theme-go-btn")) { // 예약 칸에만 (빈 시간 칸 제외)
       const go = document.createElement("button");
       go.className = "theme-go-btn";
       go.textContent = "↗";
