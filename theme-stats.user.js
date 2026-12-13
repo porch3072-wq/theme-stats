@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.7.0
+// @version      2.8.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크)
 // @match        *://smmate.com/*
 // @match        *://*.smmate.com/*
@@ -18,7 +18,7 @@
 'use strict';
 
 const run = () => {
-  const themes = {"가을동화":["가동"],"구름":[],"기로연":[],"달항아리":["달"],"돌상별채":["별채","전통"],"돌상안채":[],"돌쇠":[],"동백이":[],"동백포차":["포차","동백"],"드리밍":[],"러브스토리":["벌룬","피싱","레인보우","코튼","엘리펀트","돌스","포니","피아노"],"레빗가든":["레빗","래빗","래빗가든"],"레이첼":[],"로켓":[],"루브르":[],"뤼미에르 블랑슈":["르미에르","뤼미에르","블랑슈"],"발레":[],"백달항아리":["백달"],"보름달":[],"봄날애":["봄날"],"블랑":[],"블러쉬 가든":["블러쉬"],"비밀의 화원":["화원"],"슈퍼스타":["슈스"],"아이스크림":["아크"],"애비뉴엘":["에비","에뉴","애비","애비뉴앨","애비뉴"],"왕의 품격":["왕품"],"청오름":[],"캔디팝":[],"코코 앤 테디":["코코","테디"],"코티지":[],"크리미 모닝":["크리미"],"타이니 그린하우스":["타이니"],"토마토 수프":["토마토"],"파티돌상":["파티"],"퓨어플라워":["퓨플"],"피치 코랄 블로썸":["피치"],"핑크블랑":["핑블"],"해를 품은 달":["해품달"],"해피 바쓰":["바스","바쓰"],"행복상회":["행상"],"루즈 드 노엘":["루즈","노엘"],"솜사탕":["솜"],"은하수":["밀키웨이","밀키"]};
+  const themes = {"가을동화":["가동"],"구름":[],"기로연":["기로연가족"],"달항아리":["달"],"돌상별채":["별채","전통"],"돌상안채":[],"돌쇠":[],"동백이":[],"동백포차":["포차","동백"],"드리밍":[],"러브스토리":["벌룬","피싱","레인보우","코튼","엘리펀트","돌스","포니","피아노"],"레빗가든":["레빗","래빗","래빗가든"],"레이첼":[],"로켓":[],"루브르":[],"마리오":[],"뤼미에르 블랑슈":["르미에르","뤼미에르","블랑슈","뤼미"],"발레":[],"백달항아리":["백달"],"보름달":[],"봄날애":["봄날"],"블랑":[],"블러쉬 가든":["블러쉬"],"비밀의 화원":["화원"],"슈퍼스타":["슈스"],"아이스크림":["아크"],"애비뉴엘":["에비","에뉴","애비","애비뉴앨","애비뉴"],"왕의 품격":["왕품"],"청오름":[],"캔디팝":[],"코코 앤 테디":["코코","테디"],"코티지":[],"크리미 모닝":["크리미"],"타이니 그린하우스":["타이니"],"토마토 수프":["토마토"],"파티돌상":["파티"],"퓨어플라워":["퓨플"],"피치 코랄 블로썸":["피치"],"핑크블랑":["핑블"],"해를 품은 달":["해품달"],"해피 바쓰":["바스","바쓰"],"행복상회":["행상"],"루즈 드 노엘":["루즈","노엘"],"솜사탕":["솜"],"은하수":["밀키웨이","밀키"]};
   const ns = s => s.replace(/\s/g, "");
   const nodes = [];
   const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -38,7 +38,7 @@ const run = () => {
   for (const [t, al] of Object.entries(themes)) [t, ...al].forEach(w => { pairs.push([w, t]); if (/\s/.test(w)) pairs.push([ns(w), t]); });
   pairs.sort((x, y) => y[0].length - x[0].length);
   const lookup = Object.fromEntries(pairs.map(([w, t]) => [ns(w), t]));
-  const EXTRA = ["클라우드","그린플라워","그플","코코아","코코아시폰","코코아쉬폰","모던블랙","모던","블랙","버리우드","비스크","비클","시셀","씨셀","씨쎌","알몬드","카키","컴실크","핑크","핑크라떼","핑라","몬나니","둘이좋아","둘좋"];
+  const EXTRA = ["클라우드","그린플라워","그플","코코아","코코아시폰","코코아쉬폰","모던블랙","모던","블랙","버리우드","비스크","비클","시셀","씨셀","씨쎌","시쏄","알몬드","카키","컴실크","핑크","핑크라떼","핑라","몬나니","둘이좋아","둘좋"];
   const allW = [...pairs, ...EXTRA.map(w => [w, null])].sort((x, y) => y[0].length - x[0].length);
   const MEM = ["돌상별채", "파티돌상"];
   const famLookup = Object.fromEntries(EXTRA.map(w => [ns(w), w]));
@@ -445,6 +445,8 @@ const run = () => {
     { const allow = {}, seen = {}; (td._hash || []).forEach(t => allow[t] = (allow[t] || 0) + 1);
       r.found = r.found.filter(t => { seen[t] = (seen[t] || 0) + 1; return seen[t] <= 1 + (MEM.includes(t) ? 0 : (allow[t] || 0)); });
       r.ex = r.ex.filter((w, i, arr) => arr.indexOf(w) === i); }
+    // '기로연가족'은 1.5점 (기본 1점 + 0.5)
+    td._bonus = r.found.includes("기로연") && /기로연가족/.test(ns(vis) + ns(td._fromMemo || "")) ? 0.5 : 0;
     td._memAuto = /기념컷/.test(ns(vis)) ? MEM.filter(t => r.found.includes(t)) : [];
     td._exList = r.ex; td._ex = r.ex.length; r.ex.forEach(w => exCount(w, 1));
     if (td._ex) { td._exEl = exTag(r.ex); td.appendChild(td._exEl); }
@@ -486,7 +488,7 @@ const run = () => {
     td.insertBefore(h, td.firstChild); td._headEl = h;
   });
   const famPt = w => w === "몬나니" ? 1 : 1.5;
-  const genPt = td => { const left = [...(td._hash || [])]; const ml = [...(td._memAuto || []), ...(td._memIn || [])]; return [...(td._found || []), ...(td._themes || [])].reduce((s, t) => { const mi = ml.indexOf(t); if (mi >= 0) { ml.splice(mi, 1); return s + 2; } if (MEM.includes(t)) return s + 1; const i = left.indexOf(t); if (i >= 0) { left.splice(i, 1); return s + 1.5; } return s + 1; }, 0) + 0.5 * (td._hashIn || []).length; };
+  const genPt = td => { const left = [...(td._hash || [])]; const ml = [...(td._memAuto || []), ...(td._memIn || [])]; return [...(td._found || []), ...(td._themes || [])].reduce((s, t) => { const mi = ml.indexOf(t); if (mi >= 0) { ml.splice(mi, 1); return s + 2; } if (MEM.includes(t)) return s + 1; const i = left.indexOf(t); if (i >= 0) { left.splice(i, 1); return s + 1.5; } return s + 1; }, 0) + 0.5 * (td._hashIn || []).length + (td._bonus || 0) + (td._bonusIn || 0); };
   const scoreOf = td => td._ovr != null ? td._ovr : genPt(td) + [...(td._exList || []), ...(td._famIn || [])].reduce((t, w) => t + famPt(w), 0);
   const r1 = v => Math.round(v * 10) / 10;
   const updateScores = () => cols.forEach(k => {
@@ -524,7 +526,7 @@ const run = () => {
       (td._exList || []).forEach(w => { exCount(w, -1); msg.push(`↩️ ${famName(w)} 체크 해제`); });
       if (td._found) td._found = []; td._memAuto = []; td._hash = []; td._exList = [];
       td._themes.forEach(t => { res[t]--; msg.push(`↩️ ${t} -1 → 지금 ${res[t]}회`); });
-      td._themes = []; td._hashIn = []; td._memIn = [];
+      td._themes = []; td._hashIn = []; td._memIn = []; td._bonus = 0; td._bonusIn = 0;
       td._famIn.forEach(w => { exCount(w, -1); msg.push(`↩️ ${famName(w)} 체크 해제`); }); td._famIn = [];
       if (td._ovr != null) { td._ovr = null; msg.push("↩️ 직접 지정한 점수 해제"); }
     } else {
@@ -554,9 +556,11 @@ const run = () => {
             const h = td._hashIn.indexOf(t); const nonHash = td._themes.filter(x => x === t).length + 1 - td._hashIn.filter(x => x === t).length; if (h >= 0 && (hash || nonHash <= 0)) td._hashIn.splice(h, 1);
             const q = td._memIn.indexOf(t); const nonMem = td._themes.filter(x => x === t).length + 1 - td._memIn.filter(x => x === t).length; if (q >= 0 && (mem || nonMem <= 0)) td._memIn.splice(q, 1);
           } else { td._found.splice(j, 1); if (!td._found.includes(t)) td._memAuto = (td._memAuto || []).filter(x => x !== t); }
+          if (key === "기로연가족") { if (td._bonusIn) td._bonusIn -= 0.5; else td._bonus = 0; }
           res[t]--; msg.push(`↩️ ${t} -1 → 지금 ${res[t]}회`);
         } else {
           td._themes.push(t);
+          if (key === "기로연가족") td._bonusIn = (td._bonusIn || 0) + 0.5;
           if (mem) td._memIn.push(t); else if (hash && !MEM.includes(t)) td._hashIn.push(t);
           res[t]++; msg.push(`✅ ${t}${mem ? "(기념컷)" : hash && !MEM.includes(t) ? "(형제)" : ""} +1 → 지금 ${res[t]}회`);
         }
