@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.8.2
+// @version      2.8.3
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -78,7 +78,7 @@ const run = () => {
   const popExt = mkHeadBtn("⧉", "창 밖으로 꺼내기 (별도 창)");
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
-  const SCRIPT_VER = "2.8.2";
+  const SCRIPT_VER = "2.8.3";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
@@ -517,7 +517,45 @@ const run = () => {
     td._count = n; checkT(td, n);
   };
   const done = x => x._themes.length || x._famIn.length;
-  [...blue, ...fixCells].forEach(td => td.addEventListener("click", e => {
+  // 클릭 영역: 칸이 바깥 틀(td[onclick]) 안의 작은 표로 되어 있으면 바깥 틀 전체를 클릭 영역으로 사용
+  //  (←/→ 화살표 칸이나 여백을 눌러도 SM메이트 상세창 대신 테마 입력창이 뜸)
+  const textLen = x => (x.innerText || "").trim().length;
+  const clickHost = td => {
+    const h = td.parentElement && td.parentElement.closest("td[onclick]");
+    if (!h) return td;
+    const main = [...h.querySelectorAll("td")].filter(x => !x.querySelector("td")).reduce((a, x) => !a || textLen(x) > textLen(a) ? x : a, null);
+    return main === td ? h : null;
+  };
+  const HOVER_SH = "inset 0 0 0 2px #b9a3e3";
+  [...new Set([...blue, ...fixCells])].forEach(td => {
+    const host = clickHost(td);
+    if (!host) { // 화살표 칸 등: 따로 클릭 안 받음 (바깥 틀이 대신 받음)
+      td.style.cursor = "";
+      const bi = blue.indexOf(td); if (bi >= 0) blue.splice(bi, 1);
+      const fi = fixCells.indexOf(td); if (fi >= 0) fixCells.splice(fi, 1);
+      return;
+    }
+    host.style.cursor = "pointer";
+    host.title = host.title || "클릭: 테마 입력";
+    host.addEventListener("mouseenter", () => { host._shSave = host.style.getPropertyValue("box-shadow"); host.style.setProperty("box-shadow", HOVER_SH, "important"); });
+    host.addEventListener("mouseleave", () => { host._shSave ? host.style.setProperty("box-shadow", host._shSave) : host.style.removeProperty("box-shadow"); host._shSave = null; });
+    // 상세 페이지 이동은 칸 왼쪽 위 작은 ↗ 버튼으로
+    if (host.hasAttribute("onclick") && !host.querySelector(":scope > .theme-go-btn")) {
+      const go = document.createElement("button");
+      go.className = "theme-go-btn";
+      go.textContent = "↗";
+      go.title = "상세 페이지 열기";
+      go.style.cssText = "position:absolute;top:1px;left:1px;z-index:5;width:18px;height:18px;padding:0;margin:0;font-size:11px;line-height:1;border:1px solid #cfc3e6;border-radius:4px;background:#f6f1ff;color:#6d5a8a;cursor:pointer;opacity:.85";
+      go.addEventListener("click", ev => {
+        ev.preventDefault(); ev.stopPropagation();
+        host._pass = true; try { host.click(); } finally { host._pass = false; } // SM메이트 원래 동작(상세 페이지) 실행
+      });
+      if (getComputedStyle(host).position === "static") host.style.position = "relative";
+      host.insertBefore(go, host.firstChild);
+    }
+    host.addEventListener("click", e => {
+    if (host._pass) return; // ↗ 버튼으로 연 경우: SM메이트 원래 동작
+    if (e.target.closest && e.target.closest(".theme-go-btn")) return;
     e.preventDefault(); e.stopPropagation(); clearHl();
     td._hashIn = td._hashIn || []; td._memIn = td._memIn || [];
     const cur = [...aLabel(td), ...(td._exList || []).map(famName), ...hLabel(td), ...td._famIn.map(famName)];
@@ -577,7 +615,8 @@ const run = () => {
     toast(msg.join("\n"), !bad.length && !td._tBad);
     console.clear(); console.log(msg.join(" / ")); show();
     console.log(`남은 파란 칸: ${blue.filter(x => !done(x)).length}개`); tReport();
-  }, true));
+  }, true);
+  });
   ["theme-xlsx-btn"].forEach(id => { const o = document.getElementById(id); if (o) o.remove(); });
   applySkin();
   show();
