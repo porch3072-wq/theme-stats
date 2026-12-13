@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.6.1
+// @version      2.7.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크)
 // @match        *://smmate.com/*
 // @match        *://*.smmate.com/*
@@ -43,7 +43,9 @@ const run = () => {
   const MEM = ["돌상별채", "파티돌상"];
   const famLookup = Object.fromEntries(EXTRA.map(w => [ns(w), w]));
   const famName = w => w === "몬나니" ? "몬나니" : (w === "둘이좋아" || w === "둘좋") ? `${w}(형제)` : `${w}(가족)`;
-  const scan = s => { const found = [], ex = []; for (const [w, t] of allW) { const p = s.split(w); for (let i = 1; i < p.length; i++) (t ? found : ex).push(t || w); s = p.join("■"); } return {found, ex}; };
+  // 한 글자 별칭(예: 달, 솜)은 다른 글자와 붙어 있으면 무시 ('달라고', '달력' 등 제외)
+  const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const scan = s => { const found = [], ex = []; for (const [w, t] of allW) { if (w.length === 1) { s = s.replace(new RegExp(`(^|[^가-힣])${esc(w)}(?![가-힣])`, "g"), (all, pre) => { (t ? found : ex).push(t || w); return pre + "■"; }); continue; } const p = s.split(w); for (let i = 1; i < p.length; i++) (t ? found : ex).push(t || w); s = p.join("■"); } return {found, ex}; };
   const hidden = td => [td, ...td.querySelectorAll("*")].map(el => [...el.attributes].map(at => at.value).join(" ")).join(" ") + " " + td.textContent;
   const res = Object.fromEntries(Object.keys(themes).map(t => [t, 0]));
   // 가족·형제 테마 중 통계표에도 넣는 것 (둘이좋아 = 둘좋)
@@ -439,7 +441,10 @@ const run = () => {
       const add = mr ? mr.found.filter(t => !r.found.includes(t)).slice(0, td._tExp - r.found.length) : [];
       if (add.length) { r.found.push(...add); td._fromMemo = memo; fromMemo++; }
     }
-    r.found = r.found.filter((t, i, arr) => !MEM.includes(t) || arr.indexOf(t) === i);
+    // 자동 체크는 같은 테마 1번만 (형제 #표시된 만큼만 추가 허용). 직접 입력은 제한 없음
+    { const allow = {}, seen = {}; (td._hash || []).forEach(t => allow[t] = (allow[t] || 0) + 1);
+      r.found = r.found.filter(t => { seen[t] = (seen[t] || 0) + 1; return seen[t] <= 1 + (MEM.includes(t) ? 0 : (allow[t] || 0)); });
+      r.ex = r.ex.filter((w, i, arr) => arr.indexOf(w) === i); }
     td._memAuto = /기념컷/.test(ns(vis)) ? MEM.filter(t => r.found.includes(t)) : [];
     td._exList = r.ex; td._ex = r.ex.length; r.ex.forEach(w => exCount(w, 1));
     if (td._ex) { td._exEl = exTag(r.ex); td.appendChild(td._exEl); }
