@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.8.4
-// @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크)
+// @version      2.9.0
+// @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 질문하기)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
 // @noframes
@@ -32,7 +32,7 @@ const run = () => {
   const rectMap = new Map([...document.querySelectorAll("td,th")].map(c => [c, c.getBoundingClientRect()]));
   const midX = c => { const r = rectMap.get(c) || c.getBoundingClientRect(); return r.left + r.width / 2; };
   const hb = cellOf(a).getBoundingClientRect();
-  const cols = [...rectMap.keys()].filter(h => !h.querySelector("td") && Math.abs(rectMap.get(h).top - hb.top) < 3 && midX(h) >= L && midX(h) <= R).map(h => { const hr = rectMap.get(h); let target = null, best = Infinity; rectMap.forEach((r, c) => { if (c === h || c.tagName !== "TD" || c.querySelector("td")) return; const x = r.left + r.width / 2; if (x >= hr.left && x <= hr.right && r.top >= hr.bottom - 2 && r.top < best) { best = r.top; target = c; } }); return {l: hr.left, r: hr.right, target, cells: [], tag: null}; });
+  const cols = [...rectMap.keys()].filter(h => !h.querySelector("td") && Math.abs(rectMap.get(h).top - hb.top) < 3 && midX(h) >= L && midX(h) <= R).map(h => { const hr = rectMap.get(h); let target = null, best = Infinity; rectMap.forEach((r, c) => { if (c === h || c.tagName !== "TD" || c.querySelector("td")) return; const x = r.left + r.width / 2; if (x >= hr.left && x <= hr.right && r.top >= hr.bottom - 2 && r.top < best) { best = r.top; target = c; } }); return {name: ((h.innerText || h.textContent || "").trim().split(/\n/)[0] || "").trim(), l: hr.left, r: hr.right, target, cells: [], tag: null}; });
   const colOf = td => { const x = midX(td); return cols.find(k => x >= k.l && x <= k.r); };
   const pairs = [];
   for (const [t, al] of Object.entries(themes)) [t, ...al].forEach(w => { pairs.push([w, t]); if (/\s/.test(w)) pairs.push([ns(w), t]); });
@@ -78,7 +78,7 @@ const run = () => {
   const popExt = mkHeadBtn("⧉", "창 밖으로 꺼내기 (별도 창)");
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
-  const SCRIPT_VER = "2.8.4";
+  const SCRIPT_VER = "2.9.0";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
@@ -539,21 +539,21 @@ const run = () => {
     }
     host.style.cursor = "pointer";
     host.title = host.title || "클릭: 테마 입력";
-    host.addEventListener("mouseenter", () => { host._shSave = host.style.getPropertyValue("box-shadow"); host.style.setProperty("box-shadow", HOVER_SH, "important"); });
-    host.addEventListener("mouseleave", () => { host._shSave ? host.style.setProperty("box-shadow", host._shSave) : host.style.removeProperty("box-shadow"); host._shSave = null; });
+    host.addEventListener("mouseenter", () => { if (host._go) host._go.style.display = "block"; host._shSave = host.style.getPropertyValue("box-shadow"); host.style.setProperty("box-shadow", HOVER_SH, "important"); });
+    host.addEventListener("mouseleave", () => { if (host._go) host._go.style.display = "none"; host._shSave ? host.style.setProperty("box-shadow", host._shSave) : host.style.removeProperty("box-shadow"); host._shSave = null; });
     // 상세 페이지 이동은 칸 왼쪽 위 작은 ↗ 버튼으로
     if (/\bsv\s*\(/.test(host.getAttribute("onclick") || "") && !host.querySelector(":scope > .theme-go-btn")) { // 예약 칸에만 (빈 시간 칸 제외)
       const go = document.createElement("button");
       go.className = "theme-go-btn";
       go.textContent = "↗";
       go.title = "상세 페이지 열기";
-      go.style.cssText = "position:absolute;top:1px;left:1px;z-index:5;width:18px;height:18px;padding:0;margin:0;font-size:11px;line-height:1;border:1px solid #cfc3e6;border-radius:4px;background:#f6f1ff;color:#6d5a8a;cursor:pointer;opacity:.85";
+      go.style.cssText = "position:absolute;top:1px;left:1px;z-index:5;width:18px;height:18px;padding:0;margin:0;font-size:11px;line-height:1;border:1px solid #cfc3e6;border-radius:4px;background:#f6f1ff;color:#6d5a8a;cursor:pointer;opacity:.85;display:none";
       go.addEventListener("click", ev => {
         ev.preventDefault(); ev.stopPropagation();
         host._pass = true; try { host.click(); } finally { host._pass = false; } // SM메이트 원래 동작(상세 페이지) 실행
       });
       if (getComputedStyle(host).position === "static") host.style.position = "relative";
-      host.insertBefore(go, host.firstChild);
+      host.insertBefore(go, host.firstChild); host._go = go;
     }
     host.addEventListener("click", e => {
     if (host._pass) return; // ↗ 버튼으로 연 경우: SM메이트 원래 동작
@@ -620,6 +620,246 @@ const run = () => {
   }, true);
   });
   ["theme-xlsx-btn"].forEach(id => { const o = document.getElementById(id); if (o) o.remove(); });
+  /* ===== 💬 질문하기 (규칙 기반, 외부 AI 없음) ===== */
+  const chatBtn = document.createElement("button");
+  chatBtn.textContent = "💬";
+  chatBtn.title = "질문하기";
+  chatBtn.style.cssText = "border:none;background:transparent;font-size:16px;cursor:pointer;padding:0 2px;line-height:1";
+  popHead.insertBefore(chatBtn, popHelpBtn);
+  const CHAT_W = 270;
+  const chat = document.createElement("div");
+  const chatHead = document.createElement("div");
+  chatHead.style.cssText = "flex:none;display:flex;align-items:center;gap:6px;padding:6px 10px;font-weight:bold;font-size:13px;border-bottom:1px solid rgba(127,100,180,.25)";
+  const chatTitle = document.createElement("span"); chatTitle.textContent = "💬 질문하기"; chatTitle.style.marginRight = "auto";
+  const chatSideBtn = document.createElement("button"); chatSideBtn.title = "대화창 왼쪽/오른쪽 바꾸기";
+  const chatX = document.createElement("button"); chatX.textContent = "✕"; chatX.title = "대화창 닫기";
+  [chatSideBtn, chatX].forEach(b => b.style.cssText = "border:1px solid rgba(127,100,180,.35);background:transparent;color:inherit;border-radius:6px;font-size:12px;padding:1px 6px;cursor:pointer");
+  chatHead.append(chatTitle, chatSideBtn, chatX);
+  const chatLog = document.createElement("div");
+  chatLog.style.cssText = "flex:1;overflow-y:auto;padding:8px 10px;font-size:13px;line-height:1.5";
+  const chatRow = document.createElement("div");
+  chatRow.style.cssText = "flex:none;display:flex;gap:6px;padding:6px 8px;border-top:1px solid rgba(127,100,180,.2)";
+  const chatIn = document.createElement("input");
+  chatIn.placeholder = "예: 벌룬 몇 개? / 테마 지우려면?";
+  chatIn.style.cssText = "flex:1;min-width:0;padding:5px 8px;font-size:13px;border:1px solid rgba(127,100,180,.4);border-radius:8px;background:#fff;color:#333";
+  const chatSend = document.createElement("button");
+  chatSend.textContent = "보내기";
+  chatSend.style.cssText = "flex:none;padding:4px 10px;font-size:12px;font-weight:bold;border:1px solid rgba(127,100,180,.4);border-radius:8px;background:rgba(127,100,180,.15);color:inherit;cursor:pointer";
+  chatRow.append(chatIn, chatSend);
+  chat.append(chatHead, chatLog, chatRow);
+  // 통계(왼쪽 기둥) + 대화창(옆) 가로 배치
+  const mainRow = document.createElement("div");
+  mainRow.style.cssText = "flex:1;display:flex;min-height:0";
+  const mainCol = document.createElement("div");
+  mainCol.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column";
+  mainCol.append(popBar, popHint, popBody, popHelp);
+  mainRow.append(mainCol, chat);
+  popHead.after(mainRow);
+  let chatOn = false, chatSide = store.get("themeStatChatSide", "right") === "left" ? "left" : "right";
+  const styleChat = () => {
+    chat.style.cssText = `flex:none;width:${CHAT_W}px;display:${chatOn ? "flex" : "none"};flex-direction:column;background:rgba(127,100,180,.05);${chatSide === "left" ? "border-right" : "border-left"}:2px solid rgba(127,100,180,.35)`;
+    mainRow.style.flexDirection = chatSide === "left" ? "row-reverse" : "row";
+    chatSideBtn.textContent = chatSide === "left" ? "오른쪽으로 ▶" : "◀ 왼쪽으로";
+  };
+  const growPop = d => { // 대화창 폭만큼 통계창을 넓히거나 줄임
+    if (ext) { try { ext.resizeBy(d, 0); } catch (e) {} return; }
+    const r = pop.getBoundingClientRect();
+    pop.style.width = Math.max(220, r.width + d) + "px";
+    if (chatSide === "left") pop.style.left = Math.max(0, r.left - d) + "px";
+  };
+  const setChat = on => { if (on === chatOn) return; chatOn = on; growPop(on ? CHAT_W : -CHAT_W); styleChat(); if (on) { if (!chatLog.children.length) bubble("안녕하세요! 테마통계에 대해 물어보세요.\n테마 개수, 점수, 경고 칸, 사용법을 답하고, '다크로 바꿔줘'처럼 시키면 직접 해 드려요.", false, EXAMPLES); setTimeout(() => chatIn.focus(), 0); } };
+  chatX.onclick = e => { e.stopPropagation(); setChat(false); };
+  chatSideBtn.onclick = e => {
+    e.stopPropagation();
+    chatSide = chatSide === "left" ? "right" : "left"; store.set("themeStatChatSide", chatSide);
+    if (!ext) { const r = pop.getBoundingClientRect(); pop.style.left = Math.max(0, r.left + (chatSide === "left" ? -CHAT_W : CHAT_W)) + "px"; }
+    styleChat();
+  };
+  const bubble = (text, me, chips) => {
+    const b = document.createElement("div");
+    b.style.cssText = `max-width:88%;margin:4px 0;padding:6px 9px;border-radius:10px;white-space:pre-line;word-break:keep-all;${me ? "margin-left:auto;background:rgba(0,0,0,.07);text-align:right" : "background:rgba(127,100,180,.13)"}`;
+    b.textContent = text;
+    if (chips && chips.length) {
+      const cw = document.createElement("div"); cw.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;margin-top:5px";
+      chips.forEach(c => { const x = document.createElement("button"); x.textContent = c; x.style.cssText = "font-size:11.5px;padding:2px 7px;border-radius:10px;border:1px solid rgba(127,100,180,.4);background:#fff;color:#5e4a7a;cursor:pointer"; x.onclick = e => { e.stopPropagation(); ask(c); }; cw.appendChild(x); });
+      b.appendChild(cw);
+    }
+    chatLog.appendChild(b); chatLog.scrollTop = chatLog.scrollHeight;
+  };
+  const EXAMPLES = ["벌룬 몇 개?", "화면에 표시해줘", "가장 많은 테마", "총점 알려줘", "T 안 맞는 칸", "색 바꾸려면?", "다크로 바꿔줘"];
+  chatBtn.onclick = e => { e.stopPropagation(); setChat(!chatOn); };
+  styleChat();
+  chatIn.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); ask(chatIn.value); } });
+  ["keyup", "keypress", "mousedown", "click"].forEach(t => chatIn.addEventListener(t, e => e.stopPropagation()));
+  chatSend.onclick = e => { e.stopPropagation(); ask(chatIn.value); };
+
+  // 도우미 함수
+  const uniq = a => [...new Set(a)];
+  const allCells = () => uniq([...blue, ...fixCells]);
+  const colOfCell = td => cols.find(k => k.cells.includes(td));
+  const colName = k => k ? (k.name || "") : "";
+  const desc = td => {
+    const raw = td._raw || "";
+    const time = (raw.match(/\b\d{1,2}:\d{2}\b/) || [""])[0];
+    const nm = (raw.match(/[가-힣.·]{2,12}\((?:여|남|쌍)[^)]*\)/) || [""])[0];
+    const k = colOfCell(td);
+    return [colName(k), time, nm].filter(Boolean).join(" ") || raw.slice(0, 20);
+  };
+  const listCells = (cells, max = 8) => cells.slice(0, max).map(td => "· " + desc(td)).join("\n") + (cells.length > max ? `\n… 외 ${cells.length - max}칸` : "");
+  const cellsWith = t => allCells().filter(td => [...(td._found || []), ...(td._themes || [])].includes(t) || [...(td._exList || []), ...(td._famIn || [])].some(w => w === t || STAT_EX(w) === t));
+  const totalScore = () => r1(cols.reduce((s, k) => s + k.cells.reduce((t, td) => t + scoreOf(td), 0), 0));
+  const has = (q, re) => re.test(q);
+
+  // 화면에서 '실제로 누른 것처럼' 깜빡여 보여주기
+  const flash = (els, ms = 2600) => {
+    els = (els || []).filter(Boolean).slice(0, 12);
+    els.forEach(el => {
+      if (el._flashing) return; el._flashing = true;
+      const o = el.style.getPropertyValue("outline"), op = el.style.getPropertyPriority("outline"), oo = el.style.getPropertyValue("outline-offset");
+      let on = true;
+      const tick = () => { el.style.setProperty("outline", on ? "3px solid #ff9f43" : "3px solid rgba(255,159,67,.25)", "important"); el.style.setProperty("outline-offset", "1px"); on = !on; };
+      tick(); const iv = setInterval(tick, 350);
+      setTimeout(() => { clearInterval(iv); o ? el.style.setProperty("outline", o, op) : el.style.removeProperty("outline"); oo ? el.style.setProperty("outline-offset", oo) : el.style.removeProperty("outline-offset"); el._flashing = false; }, ms);
+    });
+    if (els[0] && els[0].scrollIntoView && els[0].ownerDocument === document && !pop.contains(els[0])) els[0].scrollIntoView({block: "center", behavior: "smooth"});
+    return els.length;
+  };
+  const firstHost = () => { const td = blue.find(x => !done(x)) || allCells()[0]; return td ? (td.parentElement && td.parentElement.closest("td[onclick]")) || td : null; };
+  const rowsEl = () => [...popBody.children];
+  // 사용법 답변 (세 번째 값: 화면에서 깜빡여 보여줄 곳)
+  const HOWTO = [
+    [/입력|넣|추가|등록|체크하/, () => "테마 입력하기: 칸 클릭 → 테마 이름이나 줄임말 입력 (예: 가동)\n여러 개는 쉼표로: 가동, 레빗", () => [firstHost()]],
+    [/모두\s*지|전부\s*지|초기화|다\s*지|싹/, () => `모두 지우기: 칸 클릭 → '${clearWord}' 입력\n(이 단어는 설명서에서 바꿀 수 있어요)`, () => [firstHost()]],
+    [/지우|삭제|빼|취소/, () => `하나만 지우기: 칸 클릭 → '-가동'처럼 앞에 - 붙여 입력\n모두 지우기: 칸 클릭 → '${clearWord}' 입력`, () => [firstHost()]],
+    [/형제|#|샵/, () => "형제 테마: 칸 클릭 → '#가동'처럼 앞에 # 붙여 입력 (+0.5점)", () => [firstHost()]],
+    [/기념컷|별채|파티/, () => "기념컷: 칸 클릭 → '별채(기념컷)' 입력 (2T·2점)\n그냥 별채·파티는 1T·1점이에요.", () => [firstHost()]],
+    [/점수.*(바꾸|지정|직접|수정|되돌|원래)|(바꾸|지정|직접|수정|되돌).*점수/, () => `점수 직접 정하기: 칸 클릭 → '5점' 입력\n점수 되돌리기: 칸 클릭 → '${resetWord}' 입력`],
+    [/촬마|숨기|숨김|안\s*보이게|끄/, () => "점수·합계 숨기기: 통계창 위쪽 '촬마' 스위치를 끄면 돼요.", () => [swWrap]],
+    [/순서|정렬|드래그|횟수순/, () => "순서 바꾸기: 통계창에서 ⠿ 잡고 끌기\n원래대로: '횟수순' 버튼 클릭 (바꾼 순서는 저장돼요)", () => [...rowsEl().slice(0, 3).map(r => r.firstChild), resetBtn.style.display === "none" ? null : resetBtn]],
+    [/색|다크|핑크|민트|라벤더|알록|컬러|테마\s*바꾸/, () => "색 바꾸기: 통계창 위쪽 ● 동그라미 5개 중 하나를 누르세요.", () => skinBtns],
+    [/크기|늘리|줄이/, () => "크기 바꾸기: 통계창 네 모서리 중 하나를 잡고 끌면 돼요.", () => gripEls],
+    [/밖|꺼내|별도\s*창|창\s*빼|⧉/, () => "창 밖으로 빼기: 제목줄 ⧉ 클릭 (되돌리기는 ⇲)\n크롬이 막으면 주소창 팝업 차단 아이콘에서 '항상 허용'.", () => [popExt]],
+    [/자물쇠|잠금|버튼.*(옮|이동|위치)|(옮|이동).*버튼/, () => "📊 버튼 옮기기: 버튼에 마우스 올리면 🔒가 보여요 → 🔒 눌러 풀고(🔓) 끌어서 옮긴 뒤 다시 잠그면 저장돼요.\n🔒 오른쪽 클릭하면 원래 자리로."],
+    [/상세|↗|페이지\s*이동|원래\s*화면/, () => "상세 페이지 보기: 칸 왼쪽 위 작은 ↗ 버튼을 누르세요.", () => [...document.querySelectorAll(".theme-go-btn")].slice(0, 6)],
+    [/주황|찾|어디|어느\s*칸|표시/, () => "테마 들어간 칸 찾기: 통계창에서 테마 이름을 누르면 주황색으로 표시돼요.\n여기서 '벌룬 어디?'처럼 물어봐도 돼요.", () => rowsEl().slice(0, 1)],
+    [/경고|⚠|T\s*인데|안\s*맞/, () => "⚠ 3T인데 2개: 칸의 T 수와 체크된 테마 수가 달라요. 칸을 눌러 테마를 더 넣거나 빼세요.\n⚠ OR / ⚠ #: 직접 확인이 필요한 칸이에요.", () => tCells.filter(td => td._tBad).map(td => td._tTag)],
+    [/메모|📝/, () => "📝 표시: 칸에 테마 이름이 없거나 모자라서 메모('촬영내용:' 줄, 없으면 첫 줄)에서 찾은 테마예요. 마우스를 올리면 원문이 보여요.", () => allCells().filter(td => td._fromMemo).map(td => td._foundEl)],
+    [/단어|커스텀/, () => "모두 지우기·점수 되돌리기 단어는 통계창 '설명서'에서 해당 줄의 입력칸을 고치고 엔터 치면 바뀌어요.", () => [popHelpBtn]],
+    [/업데이트|설치|깃허브|github/i, () => "업데이트: https://raw.githubusercontent.com/porch3072-wq/theme-stats/main/theme-stats.user.js 를 열고 '업데이트'를 누르세요."],
+    [/설명서|도움말/, () => "통계창 제목줄의 '설명서' 버튼을 누르면 전체 사용법이 나와요.", () => [popHelpBtn]]
+  ];
+  const howto = q => {
+    const hits = HOWTO.filter(([re]) => re.test(q)).slice(0, 2);
+    if (!hits.length) return null;
+    let shown = 0; hits.forEach(h => { if (h[2]) try { shown += flash(h[2]()); } catch (e) {} });
+    return hits.map(([, f]) => f()).join("\n\n") + (shown ? "\n\n👉 화면에서 깜빡이는 곳이에요." : "");
+  };
+  let lastThemes = [];
+  const showTheme = t => { selTheme = t; const n = applyHl(true); renderPop(); const row = rowsEl().find(r => r.children[1] && r.children[1].textContent === t); flash([row]); return n; };
+  const SKIN_WORD = [[/다크|어둡|검정|블랙/, "dark"], [/핑크|분홍/, "pink"], [/민트|초록|녹색/, "mint"], [/라벤더|보라|기본/, "lavender"], [/알록|무지개|컬러풀|화려/, "rainbow"]];
+  // '~해줘'처럼 시키면 직접 실행
+  const command = q => {
+    if (!/해\s*줘|해줘|줘|바꿔|켜|꺼|열어|닫아|보여|표시|해\s*봐|하자|ㄱㄱ|실행/.test(q)) return null;
+    const sk = SKIN_WORD.find(([re]) => re.test(q));
+    if (sk && /색|테마|모드|바꿔|로/.test(q)) { const b = skinBtns.find(x => x._k === sk[1]); if (b) { b.click(); flash([b]); return `${SKINS[sk[1]].name} 색으로 바꿨어요. 🎨`; } }
+    if (/촬마|점수|합계/.test(q) && /켜|꺼|끄|숨|보이게|보여/.test(q)) {
+      const want = !/꺼|끄|숨|안\s*보/.test(q);
+      if (scoreOn !== want) swWrap.click();
+      flash([swWrap]); return want ? "촬마를 켰어요. 칸 점수와 합계가 보여요." : "촬마를 껐어요. 칸 점수와 합계를 숨겼어요.";
+    }
+    if (/횟수순|순서.*(초기|되돌|원래|리셋)/.test(q)) { if (order && order.length) resetBtn.click(); flash(rowsEl().slice(0, 3)); return "순서를 횟수 많은 순으로 되돌렸어요."; }
+    if (/설명서/.test(q) && /열|보여/.test(q)) { if (!helpOn) popHelpBtn.click(); flash([popHelpBtn]); return "설명서를 열었어요. '← 통계'를 누르면 돌아가요."; }
+    if (/(창|통계).*(밖|꺼내|빼)|(밖으로|꺼내)/.test(q)) { if (!ext) { dockOut(); return "통계창을 밖으로 꺼냈어요. (크롬이 막으면 팝업 허용이 필요해요)"; } return "이미 밖에 떠 있어요."; }
+    if (/(안으로|넣어|되돌려|페이지\s*안)/.test(q) && ext) { dockIn(); return "통계창을 페이지 안으로 넣었어요."; }
+    if (/표시\s*(꺼|지워|없애|해제)|주황\s*(꺼|지워|없애)/.test(q)) { selTheme = null; clearHl(); renderPop(); return "주황 표시를 지웠어요."; }
+    if (/표시|보여|찾아|주황|어디/.test(q) && (lastThemes.length || scan(q).found.length)) {
+      const tq = scan(q).found; const t = (tq.length ? tq : lastThemes).find(x => x in res);
+      if (t) { const n = showTheme(t); return n ? `${t} 들어간 칸 ${n}개를 주황색으로 표시했어요. 🟧` : `${t} 들어간 칸이 없어요.`; }
+    }
+    return null;
+  };
+
+  const answer = raw => {
+    const q = raw.trim(), qn = ns(q);
+    if (!q) return null;
+    if (/^(안녕|하이|hi|hello|ㅎㅇ)/i.test(qn)) return ["안녕하세요! 무엇이든 물어보세요.", EXAMPLES];
+    if (/고마|감사|땡큐|ㄱㅅ/.test(qn)) return ["천만에요! 😊"];
+    if (/뭐\s*할\s*수|뭘\s*할\s*수|할\s*수\s*있|기능\s*(목록|뭐)/.test(q)) return ["이런 걸 답할 수 있어요.\n· 테마 개수와 칸 위치 (예: 벌룬 몇 개? 벌룬 어디?)\n· 순위 (가장 많은 테마, 0개인 테마)\n· 점수 (총점, 1-돌1 점수)\n· 확인할 칸 (T 안 맞는 칸, 안 채운 칸, 메모 칸)\n· 사용법 (테마 지우려면? 버튼 옮기려면?)", EXAMPLES];
+    if (/버전|version/i.test(q)) return [`지금 버전은 ${verEl.textContent}예요.`];
+
+    // 0) 시키는 말이면 직접 실행
+    if (!scan(q).found.length || /표시|보여|어디|찾/.test(q)) { const c = command(q); if (c) return [c]; }
+    // 1) 사용법 질문
+    const isHow = /어떻게|방법|하려면|하는\s*법|하는법|사용법|하나요|해야|할래|하고\s*싶|싶어/.test(q);
+    if (isHow) { const h = howto(q); if (h) return [h]; }
+
+    // 2) 테마 개수 / 위치
+    const sc = scan(q);
+    const ths = uniq([...sc.found, ...sc.ex.map(w => STAT_EX(w) || w)]);
+    if (ths.length) {
+      const where = /어디|어느|위치|칸|보여|표시|찾/.test(q);
+      const lines = ths.map(t => {
+        const cells = cellsWith(t);
+        const inStat = t in res;
+        const alias = pairs.filter(([w, x]) => x === t && w !== t && qn.includes(ns(w))).map(([w]) => w)[0];
+        const head = alias ? `'${alias}'은(는) ${t}로 집계돼요.\n` : "";
+        const cnt = inStat ? `${t}: ${res[t]}회 (${cells.length}칸)` : `${famName(t)}: ${cells.length}칸 (가족테마라 통계 제외)`;
+        return head + cnt + (where && cells.length ? "\n" + listCells(cells) : "");
+      });
+      lastThemes = ths;
+      // 물어본 테마는 바로 화면에 주황색으로 표시
+      const st = ths.find(t => t in res);
+      if (st) { const n = showTheme(st); if (n) lines.push(`🟧 ${st} 들어간 칸을 주황색으로 표시했어요.`); }
+      return [lines.join("\n\n")];
+    }
+
+    // 3) 점수
+    if (/점수|총점|몇\s*점|점\s*몇|스코어/.test(q)) {
+      const k = cols.find(c => c.name && qn.includes(ns(c.name)));
+      if (k) return [`${k.name} 합계: ${r1(k.cells.reduce((t, td) => t + scoreOf(td), 0))}점`];
+      const per = cols.filter(c => c.target).map(c => `· ${c.name}: ${r1(c.cells.reduce((t, td) => t + scoreOf(td), 0))}점`);
+      return [`전체 총점: ${totalScore()}점\n` + per.join("\n")];
+    }
+    // 4) T 경고
+    if (/경고|⚠|T\s*안|티\s*안|안\s*맞|틀린|틀렸|부족|모자/i.test(q)) {
+      const bad = tCells.filter(td => td._tBad);
+      if (!bad.length) return ["T 개수가 안 맞는 칸이 없어요. 👍"];
+      return [`T 개수가 안 맞는 칸: ${bad.length}개\n` + bad.slice(0, 10).map(td => `· ${desc(td)} (${td._tExp}T인데 ${td._count}개)`).join("\n") + (bad.length > 10 ? `\n… 외 ${bad.length - 10}칸` : "")];
+    }
+    // 5) 안 채운 칸
+    if (/파란|미체크|안\s*채|남은|빈\s*칸|체크\s*안|안\s*된|아직/.test(q)) {
+      const left = blue.filter(x => !done(x));
+      if (!left.length) return ["테마를 아직 안 넣은 칸이 없어요. 👍"];
+      return [`테마가 아직 안 들어간 칸: ${left.length}개\n` + listCells(left, 10)];
+    }
+    // 6) 메모
+    if (/메모|📝/.test(q)) {
+      const m = allCells().filter(td => td._fromMemo);
+      return [m.length ? `메모에서 테마를 찾은 칸: ${m.length}개\n` + m.slice(0, 10).map(td => `· ${desc(td)} → ${td._fromMemo}`).join("\n") : "메모에서 찾은 칸이 없어요."];
+    }
+    // 7) 순위
+    const rank = Object.entries(res).sort((x, y) => y[1] - x[1]);
+    if (/0\s*개|0회|없는|안\s*나온|한\s*번도/.test(q)) { const z = rank.filter(([, n]) => !n).map(([t]) => t); return [z.length ? `0회인 테마 ${z.length}개:\n${z.join(", ")}` : "모든 테마가 1회 이상 나왔어요."]; }
+    if (/적은|꼴찌|최소/.test(q)) { const nz = rank.filter(([, n]) => n).reverse().slice(0, 5); return [nz.length ? "가장 적은 테마(0회 제외):\n" + nz.map(([t, n], i) => `${i + 1}. ${t} ${n}회`).join("\n") : "아직 집계된 테마가 없어요."]; }
+    if (/많|순위|top|1등|인기|랭킹|베스트/i.test(q)) { const top = rank.filter(([, n]) => n).slice(0, 5); return [top.length ? "가장 많은 테마:\n" + top.map(([t, n], i) => `${i + 1}. ${t} ${n}회`).join("\n") : "아직 집계된 테마가 없어요."]; }
+    // 8) 전체 합계
+    if (/전체|합계|총|모두|다\s*합|몇\s*개|몇\s*회|통계/.test(q)) {
+      const total = rank.reduce((s, [, n]) => s + n, 0), used = rank.filter(([, n]) => n).length;
+      return [`전체 테마 체크: ${total}회 (테마 ${used}종류)\n총점: ${totalScore()}점`];
+    }
+    // 9) 가족
+    if (/가족|몬나니|계약/.test(q)) { const f = allCells().filter(td => td._fam); return [`계약가족·몬나니 칸: ${f.length}개` + (f.length ? "\n" + listCells(f) : "")]; }
+    // 10) 사용법 키워드만 있는 경우
+    const h = howto(q); if (h) return [h];
+    return ["음, 잘 모르겠어요. 😅 이런 식으로 물어봐 주세요.", EXAMPLES];
+  };
+  const ask = text => {
+    const q = (text || "").trim(); if (!q) return;
+    chatIn.value = "";
+    bubble(q, true);
+    let a; try { a = answer(q); } catch (err) { a = ["앗, 답을 만들다가 오류가 났어요: " + err.message]; }
+    if (a) bubble(a[0], false, a[1]);
+  };
   applySkin();
   show();
   dockOut(true);
