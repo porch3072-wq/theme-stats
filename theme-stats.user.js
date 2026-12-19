@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.12.0
+// @version      2.13.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 업데이트 알림)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -40,19 +40,32 @@ const run = () => {
   for (const [t, al] of Object.entries(themes)) [t, ...al].forEach(w => { pairs.push([w, t]); if (/\s/.test(w)) pairs.push([ns(w), t]); });
   pairs.sort((x, y) => y[0].length - x[0].length);
   const lookup = Object.fromEntries(pairs.map(([w, t]) => [ns(w), t]));
+  // 주니어 테마: '주니어' 칸에서만 자동 체크 (1테마 1점, 주니어 아기자기만 0.5점)
+  const JR = {"주니어 아기자기":["아기자기"],"메이플":[],"트윙클":[],"아쿠아":[],"위시":[],"주방":[],"캔버스":[],"플로리스트":[],"가든":[],"다락방":[],"그린":[],"라일락":[],"블루":[],"오렌지":[],"롤리폴리":[],"호리존":[],"블랙":[],"쁘띠엘":[]};
+  const JR_PT = {"주니어 아기자기": 0.5};
+  const jPairs = [];
+  for (const [t, al] of Object.entries(JR)) [t, ...al].forEach(w => { jPairs.push([w, t]); if (/\s/.test(w)) jPairs.push([ns(w), t]); });
+  const jLookup = Object.fromEntries(jPairs.map(([w, t]) => [ns(w), t]));
   const EXTRA = ["클라우드","그린플라워","그플","코코아","코코아시폰","코코아쉬폰","모던블랙","모던","블랙","버리우드","비스크","비클","시셀","씨셀","씨쎌","시쏄","씨셸","알몬드","카키","컴실크","핑크","핑크라떼","핑라","몬나니","둘이좋아","둘좋"];
   const allW = [...pairs, ...EXTRA.map(w => [w, null])].sort((x, y) => y[0].length - x[0].length);
+  // 주니어 칸: 주니어 키워드를 같이 찾되, 같은 단어(예: 블랙)는 주니어로 봄
+  const allWJ = [...jPairs, ...allW.filter(([w]) => !jLookup[ns(w)])].sort((x, y) => y[0].length - x[0].length);
   const MEM = ["돌상별채", "파티돌상"];
   const famLookup = Object.fromEntries(EXTRA.map(w => [ns(w), w]));
+  // 가족·형제 테마 통계표 이름 (비슷한 말은 하나로 묶음)
+  const FAM = {"클라우드":[],"그린플라워":["그플"],"코코아":["코코아시폰","코코아쉬폰"],"모던블랙":["모던","블랙"],"버리우드":[],"비스크":["비클"],"시셀":["씨셀","씨쎌","시쏄","씨셸"],"알몬드":[],"카키":[],"컴실크":[],"핑크라떼":["핑크","핑라"],"몬나니":[],"둘이좋아":["둘좋"]};
+  const famCanon = Object.fromEntries(Object.entries(FAM).flatMap(([t, al]) => [t, ...al].map(w => [w, t])));
   const famName = w => w === "몬나니" ? "몬나니" : (w === "둘이좋아" || w === "둘좋") ? `${w}(형제)` : `${w}(가족)`;
   // 한 글자 별칭(예: 달, 솜)은 다른 글자와 붙어 있으면 무시 ('달라고', '달력' 등 제외)
   const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const scan = s => { const found = [], ex = []; for (const [w, t] of allW) { if (w.length === 1) { s = s.replace(new RegExp(`(^|[^가-힣])${esc(w)}(?![가-힣])`, "g"), (all, pre) => { (t ? found : ex).push(t || w); return pre + "■"; }); continue; } const p = s.split(w); for (let i = 1; i < p.length; i++) (t ? found : ex).push(t || w); s = p.join("■"); } return {found, ex}; };
+  const scan = (s, jr) => { const found = [], ex = []; for (const [w, t] of (jr ? allWJ : allW)) { if (w.length === 1) { s = s.replace(new RegExp(`(^|[^가-힣])${esc(w)}(?![가-힣])`, "g"), (all, pre) => { (t ? found : ex).push(t || w); return pre + "■"; }); continue; } const p = s.split(w); for (let i = 1; i < p.length; i++) (t ? found : ex).push(t || w); s = p.join("■"); } return {found, ex}; };
   const hidden = td => [td, ...td.querySelectorAll("*")].map(el => [...el.attributes].map(at => at.value).join(" ")).join(" ") + " " + td.textContent;
   const res = Object.fromEntries(Object.keys(themes).map(t => [t, 0]));
-  // 가족·형제 테마 중 통계표에도 넣는 것 (둘이좋아 = 둘좋)
-  res["둘이좋아"] = 0;
-  const STAT_EX = w => (w === "둘이좋아" || w === "둘좋") ? "둘이좋아" : null;
+  // 통계표 그룹: 일반 → 가족 → 주니어
+  Object.keys(FAM).forEach(t => res[t] = 0);
+  Object.keys(JR).forEach(t => res[t] = 0);
+  const GROUPS = [["일반 테마", Object.keys(themes)], ["가족 테마", Object.keys(FAM)], ["주니어 테마", Object.keys(JR)]];
+  const STAT_EX = w => famCanon[w] || null;
   const exCount = (w, d) => { const k = STAT_EX(w); if (k) res[k] += d; };
   
   /* ===== 통계 팝업 ===== */
@@ -84,7 +97,7 @@ const run = () => {
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
   const popMin = mkHeadBtn("", "최소화 (📊 버튼으로)");
-  const SCRIPT_VER = "2.12.0";
+  const SCRIPT_VER = "2.13.0";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
@@ -145,6 +158,7 @@ const run = () => {
       ["여러 개 입력하기", "칸 클릭 → '가동, 레빗' 입력"],
       ["형제 테마 입력하기", "칸 클릭 → '#가동' 입력"],
       ["기념컷 입력하기", "칸 클릭 → '별채(기념컷)' 입력"],
+      ["주니어 테마", "주니어 칸에서만 체크 · 1점 (아기자기 0.5점)"],
       ["하나만 지우기", "칸 클릭 → '-가동' 입력"],
       ["모두 지우기", "@clear"],
       ["점수 직접 정하기", "칸 클릭 → '5점' 입력"],
@@ -173,7 +187,7 @@ const run = () => {
     ttl.style.cssText = `font-weight:bold;font-size:15px;color:${S.num};margin-bottom:6px`;
     popHelp.appendChild(ttl);
     // 모두 지우기 / 점수 되돌리기 단어는 설명서 줄에서 바로 바꿀 수 있음 (브라우저에 저장)
-    const badWord = (v, other) => !v || /[,，#]/.test(v) || ns(v) === ns(other) || /^\d+(\.\d+)?점$/.test(ns(v)) || lookup[ns(v)] || famLookup[ns(v)] || (/^-/.test(v) && (lookup[ns(v.slice(1))] || famLookup[ns(v.slice(1))]));
+    const badWord = (v, other) => !v || /[,，#]/.test(v) || ns(v) === ns(other) || /^\d+(\.\d+)?점$/.test(ns(v)) || lookup[ns(v)] || famLookup[ns(v)] || jLookup[ns(v)] || (/^-/.test(v) && (lookup[ns(v.slice(1))] || famLookup[ns(v.slice(1))] || jLookup[ns(v.slice(1))]));
     const wordInput = which => {
       const wrap = document.createElement("span");
       const inp = document.createElement("input");
@@ -349,10 +363,13 @@ const run = () => {
 
   // 표시 순서: 저장된 순서 우선, 나머지는 횟수순
   const orderedRows = () => {
-    const byCount = Object.entries(res).sort((x, y) => y[1] - x[1]);
-    if (!order || !order.length) return byCount;
-    const known = order.filter(t => t in res);
-    return [...known.map(t => [t, res[t]]), ...byCount.filter(([t]) => !known.includes(t))];
+    // 그룹(일반 → 가족 → 주니어)마다 따로 정렬
+    return GROUPS.flatMap(([, names]) => {
+      const byCount = names.map(t => [t, res[t]]).sort((x, y) => y[1] - x[1]);
+      if (!order || !order.length) return byCount;
+      const known = order.filter(t => names.includes(t));
+      return [...known.map(t => [t, res[t]]), ...byCount.filter(([t]) => !known.includes(t))];
+    });
   };
   let lastRes = {}, dragName = null;
   const renderPop = () => {
@@ -365,7 +382,15 @@ const run = () => {
     resetBtn.style.display = order && order.length ? "" : "none";
     const st = popBody.scrollTop;
     popBody.innerHTML = "";
+    const grpOf = t => GROUPS.findIndex(([, names]) => names.includes(t));
     rows.forEach(([t, n], idx) => {
+      // 그룹이 바뀌는 곳에 경계선 + 그룹 이름
+      if (idx === 0 || grpOf(t) !== grpOf(rows[idx - 1][0])) {
+        const sep = document.createElement("div");
+        sep.textContent = GROUPS[grpOf(t)][0];
+        sep.style.cssText = `font-size:11px;font-weight:bold;letter-spacing:.5px;padding:${idx ? 8 : 4}px 12px 3px;color:${S.hintTx || S.muted};${idx ? `border-top:2px solid ${S.mac ? (S.mac === "dark" ? "rgba(255,255,255,.35)" : "rgba(0,0,0,.3)") : S.num};margin-top:4px;` : ""}user-select:none`;
+        popBody.appendChild(sep);
+      }
       const row = document.createElement("div");
       row.draggable = true;
       const changed = lastRes[t] != null && lastRes[t] !== n;
@@ -397,12 +422,12 @@ const run = () => {
         if (selTheme) toast(cnt ? `🟧 ${t} 들어간 칸 ${cnt}개 표시` : `${t} 들어간 칸이 없어요`, !!cnt);
       };
       row.addEventListener("dragstart", e => { dragName = t; e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", t); } catch (er) {} row.style.opacity = ".4"; });
-      row.addEventListener("dragend", () => { dragName = null; row.style.opacity = ""; [...popBody.children].forEach(r => r.style.borderTop = r.style.borderBottom = ""); renderPop(); });
+      row.addEventListener("dragend", () => { dragName = null; row.style.opacity = ""; [...popBody.children].forEach(r => { if (r.draggable) r.style.borderTop = r.style.borderBottom = ""; }); renderPop(); });
       row.addEventListener("dragover", e => {
         if (!dragName || dragName === t) return;
         e.preventDefault(); e.dataTransfer.dropEffect = "move";
         const r = row.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
-        [...popBody.children].forEach(x => { x.style.borderTop = ""; });
+        [...popBody.children].forEach(x => { if (x.draggable) x.style.borderTop = ""; });
         row.style.borderTop = after ? "" : `2px solid ${S.num}`;
         row.style.borderBottom = after ? `2px solid ${S.num}` : `1px solid ${S.line}`;
         row._after = after;
@@ -477,15 +502,16 @@ const run = () => {
     if (td._tExp) tCells.push(td);
     const isOr = OR.test(vis); const isHash = vis.includes("#");
     td._hash = vis.split("#").slice(1).map(p => { const rest = ns(p).replace(/^@+/, ""); const hit = pairs.find(([w]) => rest.startsWith(ns(w))); return hit ? hit[1] : null; }).filter(t => t && !MEM.includes(t));
-    let r = scan(vis);
+    td._jr = /주니어/.test(td._hid);
+    let r = scan(vis, td._jr);
     if (!r.found.length) {
       // 칸에 테마 이름이 없으면 → 메모(마우스 올리면 뜨는 내용)의 '촬영내용:' 줄에서 먼저 찾기
-      const memo = memoLine(td), mr = memo ? scan(memo) : null;
+      const memo = memoLine(td), mr = memo ? scan(memo, td._jr) : null;
       if (mr && mr.found.length) { r = {found: mr.found, ex: r.ex.length ? r.ex : mr.ex}; td._fromMemo = memo; fromMemo++; }
-      else { const h = scan(hidden(td)); if (h.found.length) { r = h; fromHover++; } else if (!r.ex.length) r.ex = h.ex; }
+      else { const h = scan(hidden(td), td._jr); if (h.found.length) { r = h; fromHover++; } else if (!r.ex.length) r.ex = h.ex; }
     } else if (td._tExp && r.found.length < td._tExp) {
       // 칸에 적힌 테마가 T 수보다 적으면 → 메모의 '촬영내용:'에서 빠진 테마를 채움
-      const memo = memoLine(td), mr = memo ? scan(memo) : null;
+      const memo = memoLine(td), mr = memo ? scan(memo, td._jr) : null;
       const add = mr ? mr.found.filter(t => !r.found.includes(t)).slice(0, td._tExp - r.found.length) : [];
       if (add.length) { r.found.push(...add); td._fromMemo = memo; fromMemo++; }
     }
@@ -536,7 +562,7 @@ const run = () => {
     td.insertBefore(h, td.firstChild); td._headEl = h;
   });
   const famPt = w => w === "몬나니" ? 1 : 1.5;
-  const genPt = td => { const left = [...(td._hash || [])]; const ml = [...(td._memAuto || []), ...(td._memIn || [])]; return [...(td._found || []), ...(td._themes || [])].reduce((s, t) => { const mi = ml.indexOf(t); if (mi >= 0) { ml.splice(mi, 1); return s + 2; } if (MEM.includes(t)) return s + 1; const i = left.indexOf(t); if (i >= 0) { left.splice(i, 1); return s + 1.5; } return s + 1; }, 0) + 0.5 * (td._hashIn || []).length + (td._bonus || 0) + (td._bonusIn || 0); };
+  const genPt = td => { const left = [...(td._hash || [])]; const ml = [...(td._memAuto || []), ...(td._memIn || [])]; return [...(td._found || []), ...(td._themes || [])].reduce((s, t) => { const mi = ml.indexOf(t); if (mi >= 0) { ml.splice(mi, 1); return s + 2; } if (MEM.includes(t)) return s + 1; if (JR_PT[t] != null) return s + JR_PT[t]; const i = left.indexOf(t); if (i >= 0) { left.splice(i, 1); return s + 1.5; } return s + 1; }, 0) + 0.5 * (td._hashIn || []).length + (td._bonus || 0) + (td._bonusIn || 0); };
   const scoreOf = td => td._ovr != null ? td._ovr : genPt(td) + [...(td._exList || []), ...(td._famIn || [])].reduce((t, w) => t + famPt(w), 0);
   const r1 = v => Math.round(v * 10) / 10;
   const updateScores = () => cols.forEach(k => {
@@ -626,12 +652,12 @@ const run = () => {
         let key = ns(body);
         const mk = key.replace(/[()（）]/g, "");
         const isMem = /기념컷$/.test(mk) && mk.length > 3; if (isMem) key = mk.slice(0, -3);
-        const t = lookup[key];
+        const t = td._jr ? (jLookup[key] || lookup[key]) : (lookup[key] || (famLookup[key] ? null : jLookup[key]));
         const mem = isMem && (t === "돌상별채" || t === "파티돌상");
         if (!t) {
           const f = famLookup[key]; if (!f) { bad.push(s); return; }
           if (minus) { const i = td._famIn.indexOf(f); const j = (td._exList || []).indexOf(f); if (i < 0 && j < 0) { bad.push(`${s}(이 칸에 없음)`); return; } if (i >= 0) td._famIn.splice(i, 1); else td._exList.splice(j, 1); exCount(f, -1); msg.push(`↩️ ${famName(f)} 체크 해제`); }
-          else { td._famIn.push(f); exCount(f, 1); msg.push(STAT_EX(f) ? `✅ ${famName(f)} +1 → 지금 ${res[STAT_EX(f)]}회` : `✅ ${famName(f)} 체크 (통계 제외)`); }
+          else { td._famIn.push(f); exCount(f, 1); msg.push(`✅ ${famName(f)} +1 → 지금 ${res[STAT_EX(f)]}회`); }
           return;
         }
         if (minus) {
