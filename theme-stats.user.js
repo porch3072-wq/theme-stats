@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.11.0
+// @version      2.12.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 업데이트 알림)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -61,21 +61,18 @@ const run = () => {
     get: (k, d) => { try { return typeof GM_getValue === "function" ? GM_getValue(k, d) : JSON.parse(localStorage.getItem(k) || "null") ?? d; } catch (e) { return d; } },
     set: (k, v) => { try { typeof GM_setValue === "function" ? GM_setValue(k, v) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   };
-  // 색 테마 7종 (글래스 2종 = 반투명 유리)
+  // 색 테마 4종 (맥 3종 = macOS 창 느낌)
+  const MAC_FONT = "-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','맑은 고딕',sans-serif";
   const SKINS = {
-    lavender: {name: "라벤더", dot: "#cbb8ee", bg: "#fdfcff", head: "#ede7f6", headTx: "#5e4a7a", border: "#ddd3ee", hint: "#f8f6fc", hintTx: "#8a8496", text: "#4a4458", zebra: "#f9f7fc", line: "#f0ecf6", bar: "#ece4f7", num: "#6d5a8a", muted: "#bdb8c6", grip: "#cfc3e6"},
-    dark:     {name: "다크", dot: "#3a3f4b", bg: "#23262e", head: "#2d313b", headTx: "#d6dae3", border: "#3a3f4b", hint: "#262a32", hintTx: "#8b92a1", text: "#d0d4dc", zebra: "#272b33", line: "#30343d", bar: "#3a4152", num: "#9fc1ff", muted: "#5c6270", grip: "#4b5263", sel: "#4a3a2c", chg: "#56502c"},
-    pink:     {name: "핑크", dot: "#f7b6cb", bg: "#fffafc", head: "#fde4ec", headTx: "#a0506d", border: "#f6cfdc", hint: "#fff3f7", hintTx: "#b48a99", text: "#5a3f49", zebra: "#fff5f8", line: "#fbe6ed", bar: "#fbdbe6", num: "#c0587d", muted: "#d9bfc8", grip: "#f3b9cc"},
-    mint:     {name: "민트", dot: "#a8dcc8", bg: "#fafffd", head: "#e0f4ec", headTx: "#3f7a63", border: "#c9e9dc", hint: "#f2fbf7", hintTx: "#7fa597", text: "#3d5249", zebra: "#f4fbf8", line: "#e3f3ec", bar: "#d4efe4", num: "#3b8a6c", muted: "#b5cfc5", grip: "#a8d8c5"},
-    rainbow:  {name: "알록달록", dot: "conic-gradient(#ffb3ba,#ffdfba,#ffffba,#baffc9,#bae1ff,#e0c3fc,#ffb3ba)", bg: "#fffdfb", head: "linear-gradient(90deg,#ffd6dc,#ffe8c9,#fff6c2,#d4f5dd,#d3e9ff,#e8d9fc)", headTx: "#6b5470", border: "#ecdcea", hint: "#fffaf5", hintTx: "#9a8b97", text: "#4f4552", zebra: "#fffaf7", line: "#f3ebef", bar: null, num: "#8a5d9a", muted: "#cbbfc8", grip: "#e0c3fc", rainbow: ["#ffd6dc", "#ffe4c4", "#fff3b8", "#cff2d9", "#cfe6ff", "#e4d4fb"]},
-    glassWhite: {name: "화이트 글래스", glass: "light", dot: "radial-gradient(circle at 35% 30%,#ffffff,rgba(235,238,243,.9) 60%,rgba(205,210,220,.9))", bg: "rgba(255,255,255,.42)", extBg: "#f4f5f8", head: "rgba(255,255,255,.38)", headTx: "#3a3d44", border: "rgba(255,255,255,.75)", hint: "rgba(255,255,255,.22)", hintTx: "#6e727b", text: "#2b2d33", zebra: "rgba(255,255,255,.16)", line: "rgba(255,255,255,.5)", bar: "rgba(120,128,142,.2)", num: "#4b5262", muted: "#a2a6af", grip: "rgba(150,156,168,.55)", sel: "rgba(255,190,140,.35)", chg: "rgba(255,230,140,.4)"},
-    glassDark:  {name: "다크 글래스", glass: "dark", dot: "radial-gradient(circle at 35% 30%,#6b6f78,rgba(40,42,48,.95) 60%,#16171b)", bg: "rgba(24,25,30,.55)", extBg: "#1c1d22", head: "rgba(255,255,255,.07)", headTx: "#e8e9ee", border: "rgba(255,255,255,.16)", hint: "rgba(255,255,255,.04)", hintTx: "#a3a6ae", text: "#e3e4e8", zebra: "rgba(255,255,255,.035)", line: "rgba(255,255,255,.08)", bar: "rgba(255,255,255,.14)", num: "#f2f3f6", sw: "#8e929c", muted: "#8a8e97", grip: "rgba(255,255,255,.3)", sel: "rgba(255,170,100,.25)", chg: "rgba(255,220,120,.2)"}
+    macLight:  {name: "맥 라이트", mac: "light", dot: "linear-gradient(135deg,#ffffff,#d9e6ff)", bg: "rgba(246,246,248,.86)", extBg: "#f6f6f8", head: "transparent", headTx: "#1d1d1f", border: "rgba(0,0,0,.1)", hint: "transparent", hintTx: "#86868b", text: "#1d1d1f", zebra: "#ffffff", group: "#ffffff", line: "rgba(0,0,0,.07)", bar: "#0a84ff", track: "rgba(0,0,0,.06)", num: "#1d1d1f", sw: "#0a84ff", muted: "#b0b0b5", grip: "rgba(0,0,0,.2)", sel: "#0a84ff", selTx: "#ffffff", chg: "rgba(255,214,10,.28)", shadow: "0 0 0 .5px rgba(0,0,0,.22),inset 0 0 0 .5px rgba(255,255,255,.6),0 22px 70px rgba(0,0,0,.3),0 6px 16px rgba(0,0,0,.12)"},
+    macDark:   {name: "맥 다크", mac: "dark", dot: "radial-gradient(circle at 35% 30%,#5a5a60,#28282c 60%,#111)", bg: "rgba(40,40,44,.86)", extBg: "#28282c", head: "transparent", headTx: "#f5f5f7", border: "rgba(255,255,255,.1)", hint: "transparent", hintTx: "#98989d", text: "#f5f5f7", zebra: "rgba(255,255,255,.05)", group: "rgba(255,255,255,.05)", line: "rgba(255,255,255,.07)", bar: "linear-gradient(90deg,#5e5ce6,#bf5af2)", track: "rgba(255,255,255,.1)", num: "#f5f5f7", sw: "#0a84ff", muted: "#6e6e73", grip: "rgba(255,255,255,.25)", sel: "rgba(10,132,255,.85)", selTx: "#ffffff", chg: "rgba(255,214,10,.18)", shadow: "0 0 0 .5px rgba(0,0,0,.8),inset 0 0 0 .5px rgba(255,255,255,.18),0 22px 70px rgba(0,0,0,.55)"},
+    macWidget: {name: "맥 위젯", mac: "widget", dot: "conic-gradient(#ff9f0a,#ff375f,#5e5ce6,#30d158,#0a84ff,#ff9f0a)", bg: "rgba(236,236,240,.72)", extBg: "#ececf0", head: "transparent", headTx: "#1d1d1f", border: "rgba(0,0,0,.08)", hint: "transparent", hintTx: "#6e6e73", text: "#1d1d1f", zebra: "transparent", group: "rgba(255,255,255,.6)", line: "transparent", bar: "#ff9f0a", track: "rgba(0,0,0,.07)", num: "#1d1d1f", sw: "#0a84ff", muted: "#a1a1a6", grip: "rgba(0,0,0,.2)", sel: "rgba(0,0,0,.08)", chg: "rgba(255,214,10,.25)", icons: ["#ff9f0a", "#ff375f", "#5e5ce6", "#30d158", "#0a84ff", "#bf5af2", "#64d2ff"], shadow: "0 0 0 .5px rgba(0,0,0,.15),inset 0 0 0 .5px rgba(255,255,255,.5),0 18px 50px rgba(0,0,0,.25)"},
+    rainbow:  {name: "알록달록", dot: "conic-gradient(#ffb3ba,#ffdfba,#ffffba,#baffc9,#bae1ff,#e0c3fc,#ffb3ba)", bg: "#fffdfb", head: "linear-gradient(90deg,#ffd6dc,#ffe8c9,#fff6c2,#d4f5dd,#d3e9ff,#e8d9fc)", headTx: "#6b5470", border: "#ecdcea", hint: "#fffaf5", hintTx: "#9a8b97", text: "#4f4552", zebra: "#fffaf7", line: "#f3ebef", bar: null, num: "#8a5d9a", muted: "#cbbfc8", grip: "#e0c3fc", rainbow: ["#ffd6dc", "#ffe4c4", "#fff3b8", "#cff2d9", "#cfe6ff", "#e4d4fb"]}
   };
-  // 글래스 테마: 뒤 화면을 흐리게 비추는 유리 질감
-  const glassCss = S => !S.glass ? "" : S.glass === "dark"
-    ? "backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.3),0 18px 48px rgba(0,0,0,.45);"
-    : "backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 1px rgba(255,255,255,.4),0 18px 48px rgba(30,35,50,.2),0 2px 6px rgba(0,0,0,.06);";
-  let skinKey = store.get("themeStatSkin", "lavender"); if (!SKINS[skinKey]) skinKey = "lavender";
+  // 맥 테마: 뒤 화면을 흐리게 비추는 macOS 창 질감
+  const macCss = S => !S.mac ? "" : `backdrop-filter:blur(40px) saturate(180%);-webkit-backdrop-filter:blur(40px) saturate(180%);border:none;border-radius:${S.mac === "widget" ? 16 : 12}px;box-shadow:${S.shadow};font-family:${MAC_FONT};`;
+  const MAC_LIGHTS = {close: "#ff5f57", min: "#febc2e", ext: "#28c840"};
+  let skinKey = store.get("themeStatSkin", "macLight"); if (!SKINS[skinKey]) skinKey = "macLight";
   let order = store.get("themeStatOrder", null); // 사용자가 끌어서 정한 순서 (없으면 횟수순)
   const POP_W = 290;
   const pop = document.createElement("div");
@@ -86,7 +83,8 @@ const run = () => {
   const popExt = mkHeadBtn("⧉", "창 밖으로 꺼내기 (별도 창)");
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
-  const SCRIPT_VER = "2.11.0";
+  const popMin = mkHeadBtn("", "최소화 (📊 버튼으로)");
+  const SCRIPT_VER = "2.12.0";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
@@ -112,7 +110,7 @@ const run = () => {
     updEl.style.cssText = `flex:none;display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;border:none;${need ? "padding:5px 10px;font-size:12px;font-weight:bold;cursor:pointer;background:#ff8a3d;color:#fff;border-bottom:1px solid #f07020" : "padding:2px 10px;font-size:11px;cursor:default;background:transparent;color:inherit;opacity:.55"}`;
   }).catch(() => { updEl.style.display = "none"; });
   updEl.onclick = e => { e.stopPropagation(); if (updEl.disabled) return; window.open(UPD_URL, "_blank"); toast("업데이트 화면에서 '업데이트'를 누른 뒤 이 페이지를 새로고침하세요", true); };
-  popHead.append(popTitle, verEl, popHelpBtn, popExt, popClose);
+  popHead.append(popClose, popMin, popExt, popTitle, verEl, popHelpBtn);
   const popBar = document.createElement("div"); // 색 테마 + 순서 초기화
   const skinBtns = Object.entries(SKINS).map(([k, sk]) => { const b = document.createElement("button"); b.title = `${sk.name} 테마`; b.onclick = e => { e.stopPropagation(); skinKey = k; store.set("themeStatSkin", k); applySkin(); }; b._k = k; return b; });
   const resetBtn = document.createElement("button");
@@ -246,28 +244,33 @@ const run = () => {
   const applySkin = () => {
     const S = SKINS[skinKey];
     const keep = ["position", "top", "left", "width", "height", "display"].map(p => [p, pop.style.getPropertyValue(p)]);
-    pop.style.cssText = `z-index:99998;min-width:220px;min-height:160px;overflow:hidden;flex-direction:column;background:${S.bg};border:1px solid ${S.border};border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.15);font-size:14px;line-height:1.4;color:${S.text};font-family:'Malgun Gothic','맑은 고딕',sans-serif;color-scheme:${S.glass === "dark" ? "dark" : "light"};${glassCss(S)}`;
+    pop.style.cssText = `z-index:99998;min-width:220px;min-height:160px;overflow:hidden;flex-direction:column;background:${S.bg};border:1px solid ${S.border};border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.15);font-size:14px;line-height:1.4;color:${S.text};font-family:'Malgun Gothic','맑은 고딕',sans-serif;color-scheme:${S.mac === "dark" ? "dark" : "light"};${macCss(S)}`;
     keep.forEach(([p, v]) => v && pop.style.setProperty(p, v));
     if (!pop.style.display) pop.style.display = "flex";
     if (ext) Object.assign(pop.style, {border: "none", borderRadius: "0", boxShadow: "none"});
-    popHead.style.cssText = `display:flex;align-items:center;gap:8px;padding:10px 12px;background:${S.head};color:${S.headTx};border-bottom:1px solid ${S.border};font-weight:bold;font-size:15px;cursor:${ext ? "default" : "move"};user-select:none;flex:none`;
+    popHead.style.cssText = `display:flex;align-items:center;gap:8px;padding:${S.mac ? "12px 12px 10px" : "10px 12px"};background:${S.head};color:${S.headTx};border-bottom:1px solid ${S.mac === "widget" ? "transparent" : S.border};font-weight:${S.mac ? 600 : "bold"};font-size:${S.mac ? 14 : 15}px;cursor:${ext ? "default" : "move"};user-select:none;flex:none`;
     popHelpBtn.textContent = helpOn ? "← 통계" : "설명서";
     popHelpBtn.title = helpOn ? "통계로 돌아가기" : "사용법 보기";
-    popHelpBtn.style.cssText = `margin-left:auto;font-size:12px;font-weight:bold;padding:2px 8px;border-radius:8px;cursor:pointer;background:${helpOn ? S.bg : "transparent"};color:${S.headTx};border:1px solid ${S.glass ? S.border : S.headTx + "55"};line-height:1.4`;
-    [popExt, popClose].forEach((b, i) => b.style.cssText = `border:none;background:transparent;font-size:17px;font-weight:bold;color:${S.headTx};opacity:.75;cursor:pointer;padding:0 2px;line-height:1;`);
-    popBar.style.cssText = `flex:none;display:flex;align-items:center;gap:6px;padding:6px 12px;background:${S.hint};border-bottom:1px solid ${S.line}`;
-    skinBtns.forEach(b => { const sk = SKINS[b._k]; b.style.cssText = `width:18px;height:18px;padding:0;border-radius:50%;cursor:pointer;background:${sk.dot};border:${b._k === skinKey ? `2px solid ${S.headTx}` : `1px solid ${S.border}`};box-shadow:${b._k === skinKey ? `0 0 0 2px ${S.bg}` : "none"}`; });
+    popHelpBtn.style.cssText = `margin-left:auto;flex:none;white-space:nowrap;font-size:12px;font-weight:bold;padding:2px 8px;border-radius:8px;cursor:pointer;background:${helpOn ? S.bg : "transparent"};color:${S.headTx};border:1px solid ${S.mac ? S.border : S.headTx + "55"};line-height:1.4`;
+    // 맥 테마: ✕ ⧉ 대신 빨강(닫기)·노랑(최소화)·초록(창 밖으로) 신호등 버튼
+    [[popClose, "close"], [popMin, "min"], [popExt, "ext"]].forEach(([b, k]) => {
+      if (S.mac) { b.textContent = ""; b.style.cssText = `flex:none;width:12px;height:12px;padding:0;border:none;border-radius:50%;cursor:pointer;background:${MAC_LIGHTS[k]};box-shadow:inset 0 0 0 .5px rgba(0,0,0,.2)`; }
+      else { b.textContent = k === "close" ? "✕" : k === "ext" ? (ext ? "⇲" : "⧉") : ""; b.style.cssText = `order:9;border:none;background:transparent;font-size:17px;font-weight:bold;color:${S.headTx};opacity:.75;cursor:pointer;padding:0 2px;line-height:1;display:${k === "min" ? "none" : "inline"}`; }
+    });
+    popTitle.style.cssText = S.mac ? "margin-left:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" : "";
+    popBar.style.cssText = `flex:none;display:flex;align-items:center;gap:6px;padding:${S.mac ? "8px 12px" : "6px 12px"};background:${S.mac === "widget" ? S.group : S.hint};border-bottom:1px solid ${S.line};${S.mac === "widget" ? "margin:0 8px 8px;border-radius:12px;" : ""}`;
+    skinBtns.forEach(b => { const sk = SKINS[b._k]; b.style.cssText = `width:18px;height:18px;padding:0;border-radius:50%;cursor:pointer;background:${sk.dot};border:${b._k === skinKey ? `2px solid ${S.mac ? "#0a84ff" : S.headTx}` : `1px solid ${S.border}`};box-shadow:${b._k === skinKey ? `0 0 0 2px ${S.mac ? "transparent" : S.bg}` : "none"}`; });
     swWrap.style.cssText = `margin-left:auto;display:flex;align-items:center;gap:5px;font-size:12px;font-weight:bold;color:${S.hintTx};cursor:pointer;user-select:none`;
     swTrack.style.cssText = `position:relative;display:inline-block;width:32px;height:18px;border-radius:9px;transition:background .15s;background:${scoreOn ? (S.sw || S.num) : S.muted}`;
     swKnob.style.cssText = `position:absolute;top:2px;left:${scoreOn ? 16 : 2}px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s`;
     resetBtn.style.cssText = `margin-left:4px;font-size:12px;padding:2px 8px;border-radius:8px;cursor:pointer;background:transparent;color:${S.hintTx};border:1px solid ${S.border}`;
-    popHint.style.cssText = `flex:none;padding:5px 12px;font-size:12px;color:${S.hintTx};background:${S.hint};border-bottom:1px solid ${S.line}`;
-    popBody.style.cssText = `flex:1;overflow-y:auto;padding:2px 0;display:${helpOn ? "none" : "block"}`;
+    popHint.style.cssText = `flex:none;padding:5px 12px;font-size:12px;color:${S.hintTx};background:${S.hint};border-bottom:1px solid ${S.mac ? "transparent" : S.line}`;
+    popBody.style.cssText = `flex:1;overflow-y:auto;padding:${S.mac ? "2px 0" : "2px 0"};display:${helpOn ? "none" : "block"};${S.mac ? `margin:0 8px 8px;border-radius:${S.mac === "widget" ? 12 : 10}px;background:${S.group};box-shadow:0 0 0 .5px ${S.border};` : ""}`;
     popBar.style.display = helpOn ? "none" : "flex";
     popHint.style.display = helpOn ? "none" : "block";
     renderHelp(S);
     gripEls.forEach(h => { const [nm, rx, ry] = h._pos; h.style.cssText = `position:absolute;${ry ? "bottom" : "top"}:0;${rx ? "right" : "left"}:0;width:14px;height:14px;z-index:2;cursor:${nm}-resize;background:${ry ? `linear-gradient(${rx ? "135deg" : "225deg"},transparent 50%,${S.grip} 50%)` : "transparent"};display:${ext ? "none" : "block"}`; });
-    popOpen.style.cssText = `position:fixed;right:20px;bottom:70px;z-index:99999;width:38px;height:38px;padding:0;align-items:center;justify-content:center;font-size:18px;line-height:1;border:1.5px solid ${S.border};border-radius:50%;background:${S.head};color:${S.headTx};cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15);${S.glass ? "backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);" : ""}display:${popOpen.style.display || "none"}`;
+    popOpen.style.cssText = `position:fixed;right:20px;bottom:70px;z-index:99999;width:38px;height:38px;padding:0;align-items:center;justify-content:center;font-size:18px;line-height:1;border:1.5px solid ${S.border};border-radius:50%;background:${S.head};color:${S.headTx};cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15);${S.mac ? "backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);" : ""}display:${popOpen.style.display || "none"}`;
     placeAboveMag(popOpen);
     if (ext) ext.document.body.style.background = S.extBg || S.bg;
     renderPop();
@@ -310,10 +313,11 @@ const run = () => {
   };
   popExt.onclick = e => { e.stopPropagation(); ext ? dockIn() : dockOut(); };
   window.addEventListener("pagehide", () => { if (ext) try { ext.close(); } catch (e) {} });
+  popMin.onclick = e => { e.stopPropagation(); popClose.onclick(e); };
   popClose.onclick = e => { e.stopPropagation(); dockIn(); pop.style.display = "none"; popOpen.style.display = "flex"; placeAboveMag(popOpen); };
   popOpen.onclick = e => { e.stopPropagation(); popOpen.style.display = "none"; pop.style.display = "flex"; dockOut(true); };
   popHead.addEventListener("mousedown", e => {
-    if (ext || e.target === popClose || e.target === popExt) return;
+    if (ext || e.target === popClose || e.target === popExt || e.target === popMin) return;
     const r = pop.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
     const mv = ev => { pop.style.left = Math.max(0, ev.clientX - dx) + "px"; pop.style.top = Math.max(0, ev.clientY - dy) + "px"; };
     const up = () => { document.removeEventListener("mousemove", mv); document.removeEventListener("mouseup", up); };
@@ -356,7 +360,8 @@ const run = () => {
     const rows = orderedRows();
     const total = rows.reduce((s, [, n]) => s + n, 0);
     const max = Math.max(1, ...rows.map(([, n]) => n));
-    popTitle.textContent = `📊 테마 통계 · 합계 ${total}`;
+    popTitle.textContent = S.mac ? `테마 통계 · 합계 ${total}` : `📊 테마 통계 · 합계 ${total}`;
+    verEl.style.display = S.mac ? "none" : "";
     resetBtn.style.display = order && order.length ? "" : "none";
     const st = popBody.scrollTop;
     popBody.innerHTML = "";
@@ -365,17 +370,24 @@ const run = () => {
       row.draggable = true;
       const changed = lastRes[t] != null && lastRes[t] !== n;
       const sel = t === selTheme;
-      const base = sel ? (S.sel || "#ffeedd") : changed ? (S.chg || "#ffeeb0") : idx % 2 ? S.zebra : (S.glass ? "transparent" : S.bg);
+      const base = sel ? (S.sel || "#ffeedd") : changed ? (S.chg || "#ffeeb0") : S.mac ? "transparent" : idx % 2 ? S.zebra : S.bg;
       const barC = sel ? "#ffd9b8" : S.rainbow ? S.rainbow[idx % S.rainbow.length] : S.bar;
-      const bar = n ? `linear-gradient(90deg,${barC} ${Math.round(n / max * 100)}%,transparent 0)` : "none";
-      row.style.cssText = `display:flex;align-items:center;gap:6px;padding:6px 12px 6px 6px;border-bottom:1px solid ${S.line};cursor:pointer;background-color:${base};${n ? "" : `color:${S.muted};`}${sel ? "font-weight:bold;box-shadow:inset 4px 0 0 #f5b68a;" : ""}`;
+      const bar = n && !S.mac ? `linear-gradient(90deg,${barC} ${Math.round(n / max * 100)}%,transparent 0)` : "none";
+      row.style.cssText = S.mac
+        ? `display:flex;align-items:center;gap:8px;padding:0 10px 0 6px;height:31px;border-bottom:1px solid ${sel ? "transparent" : S.line};cursor:pointer;background:${base};${sel && S.selTx ? `color:${S.selTx};` : ""}${n ? "" : "opacity:.45;"}${S.mac === "widget" ? "border-radius:8px;margin:0 4px;" : ""}`
+        : `display:flex;align-items:center;gap:6px;padding:6px 12px 6px 6px;border-bottom:1px solid ${S.line};cursor:pointer;background-color:${base};${n ? "" : `color:${S.muted};`}${sel ? "font-weight:bold;box-shadow:inset 4px 0 0 #f5b68a;" : ""}`;
       const g = document.createElement("span"), c1 = document.createElement("span"), c2 = document.createElement("span");
       g.textContent = "⠿"; g.title = "끌어서 순서 바꾸기";
-      g.style.cssText = `cursor:grab;color:${S.muted};font-size:14px;padding:0 2px;user-select:none`;
+      g.style.cssText = `cursor:grab;color:${sel && S.selTx ? S.selTx : S.muted};${sel && S.selTx ? "opacity:.7;" : ""}font-size:14px;padding:0 2px;user-select:none`;
       c1.textContent = t;
       c1.style.cssText = `flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 4px;border-radius:4px;background-image:${bar}`;
       c2.textContent = n;
-      c2.style.cssText = `font-weight:bold;font-size:15px;min-width:28px;text-align:right;font-variant-numeric:tabular-nums;${n ? `color:${S.num};` : ""}`;
+      c2.style.cssText = `font-weight:${S.mac ? 600 : "bold"};font-size:${S.mac ? 14 : 15}px;min-width:${S.mac ? 22 : 28}px;text-align:right;font-variant-numeric:tabular-nums;${n && !(sel && S.selTx) ? `color:${S.num};` : ""}`;
+      // 맥 테마: 이름 오른쪽에 가는 막대, 위젯은 테마마다 색 아이콘
+      const extras = [];
+      if (S.mac === "widget") { const ic = document.createElement("span"); ic.textContent = t[0]; ic.style.cssText = `flex:none;width:20px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;background:${S.icons[idx % S.icons.length]}`; extras.push(ic); }
+      const mb = document.createElement("span");
+      if (S.mac) { mb.style.cssText = `flex:none;width:64px;height:5px;border-radius:3px;overflow:hidden;background:${sel && S.selTx ? "rgba(255,255,255,.3)" : S.track}`; const fill = document.createElement("b"); fill.style.cssText = `display:block;height:100%;border-radius:3px;width:${Math.round(n / max * 100)}%;background:${sel && S.selTx ? "#fff" : S.bar}`; mb.appendChild(fill); }
       row.title = `${t}: ${n}회 (누르면 해당 칸 표시 · 끌면 순서 변경)`;
       row.onclick = e => {
         e.stopPropagation();
@@ -406,7 +418,7 @@ const run = () => {
         dragName = null;
         renderPop();
       });
-      row.append(g, c1, c2); popBody.appendChild(row);
+      S.mac ? row.append(g, ...extras, c1, mb, c2) : row.append(g, c1, c2); popBody.appendChild(row);
     });
     popBody.scrollTop = st;
     lastRes = {...res};
