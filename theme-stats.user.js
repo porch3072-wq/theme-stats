@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.14.0
+// @version      2.15.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 업데이트 알림)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -82,11 +82,11 @@ const run = () => {
     macLight:  {name: "맥 라이트", mac: "light", dot: "linear-gradient(135deg,#ffffff,#d9e6ff)", bg: "rgba(246,246,248,.86)", extBg: "#f6f6f8", head: "transparent", headTx: "#1d1d1f", border: "rgba(0,0,0,.1)", hint: "transparent", hintTx: "#86868b", text: "#1d1d1f", zebra: "#ffffff", group: "#ffffff", line: "rgba(0,0,0,.07)", bar: "#0a84ff", track: "rgba(0,0,0,.06)", num: "#1d1d1f", sw: "#0a84ff", muted: "#b0b0b5", grip: "rgba(0,0,0,.2)", sel: "#0a84ff", selTx: "#ffffff", chg: "rgba(255,214,10,.28)", shadow: "0 0 0 .5px rgba(0,0,0,.22),inset 0 0 0 .5px rgba(255,255,255,.6),0 22px 70px rgba(0,0,0,.3),0 6px 16px rgba(0,0,0,.12)"},
     macDark:   {name: "맥 다크", mac: "dark", dot: "radial-gradient(circle at 35% 30%,#5a5a60,#28282c 60%,#111)", bg: "rgba(40,40,44,.86)", extBg: "#28282c", head: "transparent", headTx: "#f5f5f7", border: "rgba(255,255,255,.1)", hint: "transparent", hintTx: "#98989d", text: "#f5f5f7", zebra: "rgba(255,255,255,.05)", group: "rgba(255,255,255,.05)", line: "rgba(255,255,255,.07)", bar: "linear-gradient(90deg,#5e5ce6,#bf5af2)", track: "rgba(255,255,255,.1)", num: "#f5f5f7", sw: "#0a84ff", muted: "#6e6e73", grip: "rgba(255,255,255,.25)", sel: "rgba(10,132,255,.85)", selTx: "#ffffff", chg: "rgba(255,214,10,.18)", shadow: "0 0 0 .5px rgba(0,0,0,.8),inset 0 0 0 .5px rgba(255,255,255,.18),0 22px 70px rgba(0,0,0,.55)"},
     macWidget: {name: "맥 위젯", mac: "widget", dot: "conic-gradient(#ff9f0a,#ff375f,#5e5ce6,#30d158,#0a84ff,#ff9f0a)", bg: "rgba(236,236,240,.72)", extBg: "#ececf0", head: "transparent", headTx: "#1d1d1f", border: "rgba(0,0,0,.08)", hint: "transparent", hintTx: "#6e6e73", text: "#1d1d1f", zebra: "transparent", group: "rgba(255,255,255,.6)", line: "transparent", bar: "#ff9f0a", track: "rgba(0,0,0,.07)", num: "#1d1d1f", sw: "#0a84ff", muted: "#a1a1a6", grip: "rgba(0,0,0,.2)", sel: "rgba(0,0,0,.08)", chg: "rgba(255,214,10,.25)", icons: ["#ff9f0a", "#ff375f", "#5e5ce6", "#30d158", "#0a84ff", "#bf5af2", "#64d2ff"], shadow: "0 0 0 .5px rgba(0,0,0,.15),inset 0 0 0 .5px rgba(255,255,255,.5),0 18px 50px rgba(0,0,0,.25)"},
-    rainbow:  {name: "알록달록", glass: true, dot: "conic-gradient(#ffb3ba,#ffdfba,#ffffba,#baffc9,#bae1ff,#e0c3fc,#ffb3ba)", bg: "rgba(255,253,251,.55)", extBg: "#fffdfb", tabBg: "rgba(255,253,251,.82)", head: "linear-gradient(90deg,rgba(255,214,220,.7),rgba(255,232,201,.7),rgba(255,246,194,.7),rgba(212,245,221,.7),rgba(211,233,255,.7),rgba(232,217,252,.7))", headTx: "#6b5470", border: "rgba(236,220,234,.8)", hint: "rgba(255,250,245,.35)", hintTx: "#9a8b97", text: "#4f4552", zebra: "rgba(255,255,255,.35)", line: "rgba(236,220,234,.55)", bar: null, num: "#8a5d9a", muted: "#cbbfc8", grip: "#e0c3fc", rainbow: ["#ffd6dc", "#ffe4c4", "#fff3b8", "#cff2d9", "#cfe6ff", "#e4d4fb"]}
+    // 오로라(알록달록): 맥 창 구조 + 파스텔 그라데이션 유리
+    rainbow:  {name: "알록달록", mac: "aurora", ring: "#b07ad9", dot: "conic-gradient(#ffb3ba,#ffdfba,#ffffba,#baffc9,#bae1ff,#e0c3fc,#ffb3ba)", bg: "linear-gradient(160deg,rgba(255,228,236,.72),rgba(255,243,214,.6) 30%,rgba(214,245,228,.6) 60%,rgba(214,232,255,.65) 80%,rgba(234,222,255,.72))", extBg: "#fdf3f7", head: "transparent", headTx: "#4f4552", border: "rgba(0,0,0,.1)", hint: "transparent", hintTx: "#9a8b97", text: "#4f4552", zebra: "transparent", group: "rgba(255,255,255,.62)", tabOff: "rgba(255,255,255,.3)", line: "rgba(0,0,0,.05)", bar: "linear-gradient(90deg,#ffb3c1,#d6bdfa)", track: "rgba(0,0,0,.06)", num: "#6b5470", sw: "linear-gradient(90deg,#ff9fb2,#b79cf2)", muted: "#b9aab9", grip: "rgba(107,84,112,.3)", sel: "rgba(183,156,242,.3)", chg: "rgba(255,214,10,.22)", rainbow: ["#ffb3c1", "#ffd1a8", "#ffe98f", "#a8e6bd", "#a9d4ff", "#d6bdfa"], shadow: "0 0 0 .5px rgba(0,0,0,.15),inset 0 0 0 1px rgba(255,255,255,.7),0 22px 60px rgba(120,90,140,.28)"}
   };
   // 맥 테마: 뒤 화면을 흐리게 비추는 macOS 창 질감
-  // 글래스(알록달록): 색은 그대로, 뒤 화면이 흐리게 비치는 유리 질감
-  const macCss = S => S.glass ? `backdrop-filter:blur(30px) saturate(170%);-webkit-backdrop-filter:blur(30px) saturate(170%);border:1px solid rgba(255,255,255,.75);border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 18px 50px rgba(120,90,140,.22),0 4px 12px rgba(120,90,140,.12);` : !S.mac ? "" : `backdrop-filter:blur(40px) saturate(180%);-webkit-backdrop-filter:blur(40px) saturate(180%);border:none;border-radius:${S.mac === "widget" ? 16 : 12}px;box-shadow:${S.shadow};font-family:${MAC_FONT};`;
+  const macCss = S => !S.mac ? "" : `backdrop-filter:blur(40px) saturate(180%);-webkit-backdrop-filter:blur(40px) saturate(180%);border:none;border-radius:${S.mac === "widget" ? 16 : 12}px;box-shadow:${S.shadow};font-family:${MAC_FONT};`;
   const MAC_LIGHTS = {close: "#ff5f57", min: "#febc2e", ext: "#28c840"};
   let grpTab = +store.get("themeStatGroup", 0) || 0; if (!GROUPS[grpTab]) grpTab = 0;
   let skinKey = store.get("themeStatSkin", "macLight"); if (!SKINS[skinKey]) skinKey = "macLight";
@@ -101,7 +101,7 @@ const run = () => {
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
   const popMin = mkHeadBtn("", "최소화 (📊 버튼으로)");
-  const SCRIPT_VER = "2.14.0";
+  const SCRIPT_VER = "2.15.0";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
@@ -135,6 +135,7 @@ const run = () => {
   resetBtn.title = "끌어서 바꾼 순서를 지우고 횟수 많은 순으로";
   resetBtn.onclick = e => { e.stopPropagation(); order = null; store.set("themeStatOrder", null); renderPop(); toast("순서를 횟수순으로 되돌렸어요", true); };
   const popHint = document.createElement("div");
+  const popTabs = document.createElement("div"); // 일반/가족/주니어 책갈피 탭 (아래 목록과 이어짐)
   popHint.textContent = "이름 클릭: 해당 칸 주황 표시 · ⠿ 끌기: 순서 변경";
   // 점수 표시 온/오프 스위치 ('촬마')
   let scoreOn = store.get("themeStatScoreOn", true) !== false;
@@ -228,7 +229,7 @@ const run = () => {
       });
     });
   };
-  pop.append(popHead, updEl, popBar, popHint, popBody, popHelp);
+  pop.append(popHead, updEl, popBar, popHint, popTabs, popBody, popHelp);
   const gripEls = [];
   [["nw", 0, 0], ["ne", 1, 0], ["sw", 0, 1], ["se", 1, 1]].forEach(([nm, rx, ry]) => {
     const h = document.createElement("div");
@@ -277,7 +278,7 @@ const run = () => {
     });
     popTitle.style.cssText = S.mac ? "margin-left:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" : "";
     popBar.style.cssText = `flex:none;display:flex;align-items:center;gap:6px;padding:${S.mac ? "8px 12px" : "6px 12px"};background:${S.mac === "widget" ? S.group : S.hint};border-bottom:1px solid ${S.line};${S.mac === "widget" ? "margin:0 8px 8px;border-radius:12px;" : ""}`;
-    skinBtns.forEach(b => { const sk = SKINS[b._k]; b.style.cssText = `width:18px;height:18px;padding:0;border-radius:50%;cursor:pointer;background:${sk.dot};border:${b._k === skinKey ? `2px solid ${S.mac ? "#0a84ff" : S.headTx}` : `1px solid ${S.border}`};box-shadow:${b._k === skinKey ? `0 0 0 2px ${S.mac ? "transparent" : S.bg}` : "none"}`; });
+    skinBtns.forEach(b => { const sk = SKINS[b._k]; b.style.cssText = `width:18px;height:18px;padding:0;border-radius:50%;cursor:pointer;background:${sk.dot};border:${b._k === skinKey ? `2px solid ${S.ring || (S.mac ? "#0a84ff" : S.headTx)}` : `1px solid ${S.border}`};box-shadow:${b._k === skinKey ? `0 0 0 2px ${S.mac ? "transparent" : S.bg}` : "none"}`; });
     swWrap.style.cssText = `margin-left:auto;display:flex;align-items:center;gap:5px;font-size:12px;font-weight:bold;color:${S.hintTx};cursor:pointer;user-select:none`;
     swTrack.style.cssText = `position:relative;display:inline-block;width:32px;height:18px;border-radius:9px;transition:background .15s;background:${scoreOn ? (S.sw || S.num) : S.muted}`;
     swKnob.style.cssText = `position:absolute;top:2px;left:${scoreOn ? 16 : 2}px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s`;
@@ -286,6 +287,7 @@ const run = () => {
     popBody.style.cssText = `flex:1;overflow-y:auto;padding:${S.mac ? "2px 0" : "2px 0"};display:${helpOn ? "none" : "block"};${S.mac ? `margin:0 8px 8px;border-radius:${S.mac === "widget" ? 12 : 10}px;background:${S.group};box-shadow:0 0 0 .5px ${S.border};` : ""}`;
     popBar.style.display = helpOn ? "none" : "flex";
     popHint.style.display = helpOn ? "none" : "block";
+    popTabs.style.display = helpOn ? "none" : "flex";
     renderHelp(S);
     gripEls.forEach(h => { const [nm, rx, ry] = h._pos; h.style.cssText = `position:absolute;${ry ? "bottom" : "top"}:0;${rx ? "right" : "left"}:0;width:14px;height:14px;z-index:2;cursor:${nm}-resize;background:${ry ? `linear-gradient(${rx ? "135deg" : "225deg"},transparent 50%,${S.grip} 50%)` : "transparent"};display:${ext ? "none" : "block"}`; });
     popOpen.style.cssText = `position:fixed;right:20px;bottom:70px;z-index:99999;width:38px;height:38px;padding:0;align-items:center;justify-content:center;font-size:18px;line-height:1;border:1.5px solid ${S.border};border-radius:50%;background:${S.head};color:${S.headTx};cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15);${S.mac ? "backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);" : ""}display:${popOpen.style.display || "none"}`;
@@ -386,24 +388,25 @@ const run = () => {
     resetBtn.style.display = order && order.length ? "" : "none";
     const st = popBody.scrollTop;
     popBody.innerHTML = "";
-    // 맨 위 그룹 버튼: 일반 / 가족 / 주니어 (누르면 그 그룹 통계만 표시)
-    const tabs = document.createElement("div");
-    tabs.style.cssText = `position:sticky;top:0;z-index:1;display:flex;gap:4px;padding:5px 6px;background:${S.tabBg || S.extBg || S.bg};border-bottom:1px solid ${S.line === "transparent" ? S.border : S.line}`;
+    // 책갈피 탭: 고른 탭은 아래 목록 카드와 같은 색으로 이어짐
+    const cardBg = S.group || S.bg;
+    popTabs.innerHTML = "";
+    popTabs.style.cssText = `flex:none;display:${helpOn ? "none" : "flex"};align-items:flex-end;gap:2px;margin:${S.mac ? "0 8px" : "0"};padding-top:2px`;
     GROUPS.forEach(([gn, names], gi) => {
       const tb = document.createElement("button");
       const on = gi === grpTab, sum = names.reduce((a, t) => a + (res[t] || 0), 0);
       tb.textContent = `${gn} ${sum}`;
-      tb.style.cssText = `flex:1;padding:4px 2px;font-size:12px;font-weight:${on ? "bold" : "normal"};border-radius:6px;cursor:pointer;white-space:nowrap;border:1px solid ${on ? (S.sw || S.num) : S.border};background:${on ? (S.sw || S.num) : "transparent"};color:${on ? "#fff" : S.text}`;
+      tb.style.cssText = `flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font:inherit;font-size:12px;font-weight:${on ? "bold" : "normal"};padding:${on ? "8px 4px 5px" : "6px 4px 5px"};border:none;border-radius:9px 9px 0 0;cursor:pointer;background:${on ? cardBg : (S.tabOff || "rgba(127,127,127,.1)")};color:${on ? S.num : S.hintTx};box-shadow:${on ? `0 -.5px 0 ${S.border},-.5px 0 0 ${S.border},.5px 0 0 ${S.border}` : `inset 0 0 0 .5px ${S.line === "transparent" ? S.border : S.line}`}`;
       tb.onclick = e => { e.stopPropagation(); grpTab = gi; store.set("themeStatGroup", gi); popBody.scrollTop = 0; renderPop(); };
-      tabs.appendChild(tb);
+      popTabs.appendChild(tb);
     });
-    popBody.appendChild(tabs);
+    popBody.style.borderTopLeftRadius = popBody.style.borderTopRightRadius = "0";
     rows.forEach(([t, n], idx) => {
       const row = document.createElement("div");
       row.draggable = true;
       const changed = lastRes[t] != null && lastRes[t] !== n;
       const sel = t === selTheme;
-      const base = sel ? (S.sel || "#ffeedd") : changed ? (S.chg || "#ffeeb0") : S.mac ? "transparent" : idx % 2 ? S.zebra : S.glass ? "transparent" : S.bg;
+      const base = sel ? (S.sel || "#ffeedd") : changed ? (S.chg || "#ffeeb0") : S.mac ? "transparent" : idx % 2 ? S.zebra : S.bg;
       const barC = sel ? "#ffd9b8" : S.rainbow ? S.rainbow[idx % S.rainbow.length] : S.bar;
       const bar = n && !S.mac ? `linear-gradient(90deg,${barC} ${Math.round(n / max * 100)}%,transparent 0)` : "none";
       row.style.cssText = S.mac
@@ -420,7 +423,7 @@ const run = () => {
       const extras = [];
       if (S.mac === "widget") { const ic = document.createElement("span"); ic.textContent = t[0]; ic.style.cssText = `flex:none;width:20px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;background:${S.icons[idx % S.icons.length]}`; extras.push(ic); }
       const mb = document.createElement("span");
-      if (S.mac) { mb.style.cssText = `flex:none;width:64px;height:5px;border-radius:3px;overflow:hidden;background:${sel && S.selTx ? "rgba(255,255,255,.3)" : S.track}`; const fill = document.createElement("b"); fill.style.cssText = `display:block;height:100%;border-radius:3px;width:${Math.round(n / max * 100)}%;background:${sel && S.selTx ? "#fff" : S.bar}`; mb.appendChild(fill); }
+      if (S.mac) { mb.style.cssText = `flex:none;width:64px;height:5px;border-radius:3px;overflow:hidden;background:${sel && S.selTx ? "rgba(255,255,255,.3)" : S.track}`; const fill = document.createElement("b"); fill.style.cssText = `display:block;height:100%;border-radius:3px;width:${Math.round(n / max * 100)}%;background:${sel && S.selTx ? "#fff" : S.rainbow ? `linear-gradient(90deg,${S.rainbow[idx % S.rainbow.length]},${S.rainbow[(idx + 1) % S.rainbow.length]})` : S.bar}`; mb.appendChild(fill); }
       row.title = `${t}: ${n}회 (누르면 해당 칸 표시 · 끌면 순서 변경)`;
       row.onclick = e => {
         e.stopPropagation();
@@ -484,6 +487,17 @@ const run = () => {
   let fromHover = 0, fromMemo = 0; const headCells = [];
   const waitRows = [...document.querySelectorAll("td,th")].filter(c => !c.querySelector("td") && ns(c.textContent) === "촬영대기자").map(c => c.parentElement).filter(Boolean);
   // 메모는 바깥 칸(td.cc)의 onmouseover에 들어 있고, 글자는 그 안쪽 표의 가운데 칸에 있음 → 글자가 가장 긴 안쪽 칸 하나에만 적용
+  // 메모 전체 줄 (주니어 테마는 메모 맨 아래쪽에 적힌 경우가 많음)
+  const memoLines = td => {
+    const host = td.closest("td[onmouseover]");
+    if (!host) return [];
+    if (host !== td) {
+      const main = [...host.querySelectorAll("td")].filter(x => !x.querySelector("td")).reduce((a, x) => (x.innerText || "").trim().length > (a ? (a.innerText || "").trim().length : -1) ? x : a, null);
+      if (main !== td) return [];
+    }
+    const q = (host.getAttribute("onmouseover") || "").match(/'([\s\S]*)'\s*\)\s*;?\s*$/);
+    return q ? q[1].split(/<br\s*\/?>|\n/i).map(x => x.replace(/<[^>]*>/g, "").trim()).filter(Boolean) : [];
+  };
   const memoLine = td => {
     const host = td.closest("td[onmouseover]");
     if (!host) return "";
@@ -522,6 +536,17 @@ const run = () => {
       const memo = memoLine(td), mr = memo ? scan(memo, td._jr) : null;
       const add = mr ? mr.found.filter(t => !r.found.includes(t)).slice(0, td._tExp - r.found.length) : [];
       if (add.length) { r.found.push(...add); td._fromMemo = memo; fromMemo++; }
+    }
+    // 주니어 칸: 메모 맨 아래쪽 줄부터 위로 올라가며 주니어 테마를 찾아 채움 (T 수만큼, T 없으면 찾은 줄 하나)
+    if (td._jr && (!td._tExp || r.found.length < td._tExp)) {
+      const lines = memoLines(td);
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const add = scan(lines[i], true).found.filter(t => JR[t] && !r.found.includes(t));
+        if (!add.length) continue;
+        const take = td._tExp ? add.slice(0, td._tExp - r.found.length) : add;
+        r.found.push(...take); td._fromMemo = lines[i]; fromMemo++;
+        if (!td._tExp || r.found.length >= td._tExp) break;
+      }
     }
     // 자동 체크는 같은 테마 1번만 (형제 #표시된 만큼만 추가 허용). 직접 입력은 제한 없음
     { const allow = {}, seen = {}; (td._hash || []).forEach(t => allow[t] = (allow[t] || 0) + 1);
