@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.13.0
+// @version      2.14.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 업데이트 알림)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -47,9 +47,10 @@ const run = () => {
   for (const [t, al] of Object.entries(JR)) [t, ...al].forEach(w => { jPairs.push([w, t]); if (/\s/.test(w)) jPairs.push([ns(w), t]); });
   const jLookup = Object.fromEntries(jPairs.map(([w, t]) => [ns(w), t]));
   const EXTRA = ["클라우드","그린플라워","그플","코코아","코코아시폰","코코아쉬폰","모던블랙","모던","블랙","버리우드","비스크","비클","시셀","씨셀","씨쎌","시쏄","씨셸","알몬드","카키","컴실크","핑크","핑크라떼","핑라","몬나니","둘이좋아","둘좋"];
-  const allW = [...pairs, ...EXTRA.map(w => [w, null])].sort((x, y) => y[0].length - x[0].length);
-  // 주니어 칸: 주니어 키워드를 같이 찾되, 같은 단어(예: 블랙)는 주니어로 봄
-  const allWJ = [...jPairs, ...allW.filter(([w]) => !jLookup[ns(w)])].sort((x, y) => y[0].length - x[0].length);
+  const baseW = [...pairs, ...EXTRA.map(w => [w, null])];
+  // 주니어 테마도 모든 칸에서 일반 테마처럼 찾음. 겹치는 단어(블랙)는 주니어 칸이면 주니어, 아니면 가족
+  const allW = [...baseW, ...jPairs.filter(([w]) => !lookup[ns(w)] && !EXTRA.some(x => ns(x) === ns(w)))].sort((x, y) => y[0].length - x[0].length);
+  const allWJ = [...jPairs, ...baseW.filter(([w]) => !jLookup[ns(w)])].sort((x, y) => y[0].length - x[0].length);
   const MEM = ["돌상별채", "파티돌상"];
   const famLookup = Object.fromEntries(EXTRA.map(w => [ns(w), w]));
   // 가족·형제 테마 통계표 이름 (비슷한 말은 하나로 묶음)
@@ -64,7 +65,8 @@ const run = () => {
   // 통계표 그룹: 일반 → 가족 → 주니어
   Object.keys(FAM).forEach(t => res[t] = 0);
   Object.keys(JR).forEach(t => res[t] = 0);
-  const GROUPS = [["일반 테마", Object.keys(themes)], ["가족 테마", Object.keys(FAM)], ["주니어 테마", Object.keys(JR)]];
+  const GEN_FAM = ["몬나니", "둘이좋아"]; // 통계표에서는 일반 테마 쪽에 표시
+  const GROUPS = [["일반 테마", [...Object.keys(themes), ...GEN_FAM]], ["가족 테마", Object.keys(FAM).filter(t => !GEN_FAM.includes(t))], ["주니어 테마", Object.keys(JR)]];
   const STAT_EX = w => famCanon[w] || null;
   const exCount = (w, d) => { const k = STAT_EX(w); if (k) res[k] += d; };
   
@@ -80,11 +82,13 @@ const run = () => {
     macLight:  {name: "맥 라이트", mac: "light", dot: "linear-gradient(135deg,#ffffff,#d9e6ff)", bg: "rgba(246,246,248,.86)", extBg: "#f6f6f8", head: "transparent", headTx: "#1d1d1f", border: "rgba(0,0,0,.1)", hint: "transparent", hintTx: "#86868b", text: "#1d1d1f", zebra: "#ffffff", group: "#ffffff", line: "rgba(0,0,0,.07)", bar: "#0a84ff", track: "rgba(0,0,0,.06)", num: "#1d1d1f", sw: "#0a84ff", muted: "#b0b0b5", grip: "rgba(0,0,0,.2)", sel: "#0a84ff", selTx: "#ffffff", chg: "rgba(255,214,10,.28)", shadow: "0 0 0 .5px rgba(0,0,0,.22),inset 0 0 0 .5px rgba(255,255,255,.6),0 22px 70px rgba(0,0,0,.3),0 6px 16px rgba(0,0,0,.12)"},
     macDark:   {name: "맥 다크", mac: "dark", dot: "radial-gradient(circle at 35% 30%,#5a5a60,#28282c 60%,#111)", bg: "rgba(40,40,44,.86)", extBg: "#28282c", head: "transparent", headTx: "#f5f5f7", border: "rgba(255,255,255,.1)", hint: "transparent", hintTx: "#98989d", text: "#f5f5f7", zebra: "rgba(255,255,255,.05)", group: "rgba(255,255,255,.05)", line: "rgba(255,255,255,.07)", bar: "linear-gradient(90deg,#5e5ce6,#bf5af2)", track: "rgba(255,255,255,.1)", num: "#f5f5f7", sw: "#0a84ff", muted: "#6e6e73", grip: "rgba(255,255,255,.25)", sel: "rgba(10,132,255,.85)", selTx: "#ffffff", chg: "rgba(255,214,10,.18)", shadow: "0 0 0 .5px rgba(0,0,0,.8),inset 0 0 0 .5px rgba(255,255,255,.18),0 22px 70px rgba(0,0,0,.55)"},
     macWidget: {name: "맥 위젯", mac: "widget", dot: "conic-gradient(#ff9f0a,#ff375f,#5e5ce6,#30d158,#0a84ff,#ff9f0a)", bg: "rgba(236,236,240,.72)", extBg: "#ececf0", head: "transparent", headTx: "#1d1d1f", border: "rgba(0,0,0,.08)", hint: "transparent", hintTx: "#6e6e73", text: "#1d1d1f", zebra: "transparent", group: "rgba(255,255,255,.6)", line: "transparent", bar: "#ff9f0a", track: "rgba(0,0,0,.07)", num: "#1d1d1f", sw: "#0a84ff", muted: "#a1a1a6", grip: "rgba(0,0,0,.2)", sel: "rgba(0,0,0,.08)", chg: "rgba(255,214,10,.25)", icons: ["#ff9f0a", "#ff375f", "#5e5ce6", "#30d158", "#0a84ff", "#bf5af2", "#64d2ff"], shadow: "0 0 0 .5px rgba(0,0,0,.15),inset 0 0 0 .5px rgba(255,255,255,.5),0 18px 50px rgba(0,0,0,.25)"},
-    rainbow:  {name: "알록달록", dot: "conic-gradient(#ffb3ba,#ffdfba,#ffffba,#baffc9,#bae1ff,#e0c3fc,#ffb3ba)", bg: "#fffdfb", head: "linear-gradient(90deg,#ffd6dc,#ffe8c9,#fff6c2,#d4f5dd,#d3e9ff,#e8d9fc)", headTx: "#6b5470", border: "#ecdcea", hint: "#fffaf5", hintTx: "#9a8b97", text: "#4f4552", zebra: "#fffaf7", line: "#f3ebef", bar: null, num: "#8a5d9a", muted: "#cbbfc8", grip: "#e0c3fc", rainbow: ["#ffd6dc", "#ffe4c4", "#fff3b8", "#cff2d9", "#cfe6ff", "#e4d4fb"]}
+    rainbow:  {name: "알록달록", glass: true, dot: "conic-gradient(#ffb3ba,#ffdfba,#ffffba,#baffc9,#bae1ff,#e0c3fc,#ffb3ba)", bg: "rgba(255,253,251,.55)", extBg: "#fffdfb", tabBg: "rgba(255,253,251,.82)", head: "linear-gradient(90deg,rgba(255,214,220,.7),rgba(255,232,201,.7),rgba(255,246,194,.7),rgba(212,245,221,.7),rgba(211,233,255,.7),rgba(232,217,252,.7))", headTx: "#6b5470", border: "rgba(236,220,234,.8)", hint: "rgba(255,250,245,.35)", hintTx: "#9a8b97", text: "#4f4552", zebra: "rgba(255,255,255,.35)", line: "rgba(236,220,234,.55)", bar: null, num: "#8a5d9a", muted: "#cbbfc8", grip: "#e0c3fc", rainbow: ["#ffd6dc", "#ffe4c4", "#fff3b8", "#cff2d9", "#cfe6ff", "#e4d4fb"]}
   };
   // 맥 테마: 뒤 화면을 흐리게 비추는 macOS 창 질감
-  const macCss = S => !S.mac ? "" : `backdrop-filter:blur(40px) saturate(180%);-webkit-backdrop-filter:blur(40px) saturate(180%);border:none;border-radius:${S.mac === "widget" ? 16 : 12}px;box-shadow:${S.shadow};font-family:${MAC_FONT};`;
+  // 글래스(알록달록): 색은 그대로, 뒤 화면이 흐리게 비치는 유리 질감
+  const macCss = S => S.glass ? `backdrop-filter:blur(30px) saturate(170%);-webkit-backdrop-filter:blur(30px) saturate(170%);border:1px solid rgba(255,255,255,.75);border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 18px 50px rgba(120,90,140,.22),0 4px 12px rgba(120,90,140,.12);` : !S.mac ? "" : `backdrop-filter:blur(40px) saturate(180%);-webkit-backdrop-filter:blur(40px) saturate(180%);border:none;border-radius:${S.mac === "widget" ? 16 : 12}px;box-shadow:${S.shadow};font-family:${MAC_FONT};`;
   const MAC_LIGHTS = {close: "#ff5f57", min: "#febc2e", ext: "#28c840"};
+  let grpTab = +store.get("themeStatGroup", 0) || 0; if (!GROUPS[grpTab]) grpTab = 0;
   let skinKey = store.get("themeStatSkin", "macLight"); if (!SKINS[skinKey]) skinKey = "macLight";
   let order = store.get("themeStatOrder", null); // 사용자가 끌어서 정한 순서 (없으면 횟수순)
   const POP_W = 290;
@@ -97,7 +101,7 @@ const run = () => {
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
   const popMin = mkHeadBtn("", "최소화 (📊 버튼으로)");
-  const SCRIPT_VER = "2.13.0";
+  const SCRIPT_VER = "2.14.0";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
@@ -364,7 +368,7 @@ const run = () => {
   // 표시 순서: 저장된 순서 우선, 나머지는 횟수순
   const orderedRows = () => {
     // 그룹(일반 → 가족 → 주니어)마다 따로 정렬
-    return GROUPS.flatMap(([, names]) => {
+    return [GROUPS[grpTab]].flatMap(([, names]) => {
       const byCount = names.map(t => [t, res[t]]).sort((x, y) => y[1] - x[1]);
       if (!order || !order.length) return byCount;
       const known = order.filter(t => names.includes(t));
@@ -375,27 +379,31 @@ const run = () => {
   const renderPop = () => {
     const S = SKINS[skinKey];
     const rows = orderedRows();
-    const total = rows.reduce((s, [, n]) => s + n, 0);
+    const total = Object.values(res).reduce((s, n) => s + n, 0);
     const max = Math.max(1, ...rows.map(([, n]) => n));
     popTitle.textContent = S.mac ? `테마 통계 · 합계 ${total}` : `📊 테마 통계 · 합계 ${total}`;
     verEl.style.display = S.mac ? "none" : "";
     resetBtn.style.display = order && order.length ? "" : "none";
     const st = popBody.scrollTop;
     popBody.innerHTML = "";
-    const grpOf = t => GROUPS.findIndex(([, names]) => names.includes(t));
+    // 맨 위 그룹 버튼: 일반 / 가족 / 주니어 (누르면 그 그룹 통계만 표시)
+    const tabs = document.createElement("div");
+    tabs.style.cssText = `position:sticky;top:0;z-index:1;display:flex;gap:4px;padding:5px 6px;background:${S.tabBg || S.extBg || S.bg};border-bottom:1px solid ${S.line === "transparent" ? S.border : S.line}`;
+    GROUPS.forEach(([gn, names], gi) => {
+      const tb = document.createElement("button");
+      const on = gi === grpTab, sum = names.reduce((a, t) => a + (res[t] || 0), 0);
+      tb.textContent = `${gn} ${sum}`;
+      tb.style.cssText = `flex:1;padding:4px 2px;font-size:12px;font-weight:${on ? "bold" : "normal"};border-radius:6px;cursor:pointer;white-space:nowrap;border:1px solid ${on ? (S.sw || S.num) : S.border};background:${on ? (S.sw || S.num) : "transparent"};color:${on ? "#fff" : S.text}`;
+      tb.onclick = e => { e.stopPropagation(); grpTab = gi; store.set("themeStatGroup", gi); popBody.scrollTop = 0; renderPop(); };
+      tabs.appendChild(tb);
+    });
+    popBody.appendChild(tabs);
     rows.forEach(([t, n], idx) => {
-      // 그룹이 바뀌는 곳에 경계선 + 그룹 이름
-      if (idx === 0 || grpOf(t) !== grpOf(rows[idx - 1][0])) {
-        const sep = document.createElement("div");
-        sep.textContent = GROUPS[grpOf(t)][0];
-        sep.style.cssText = `font-size:11px;font-weight:bold;letter-spacing:.5px;padding:${idx ? 8 : 4}px 12px 3px;color:${S.hintTx || S.muted};${idx ? `border-top:2px solid ${S.mac ? (S.mac === "dark" ? "rgba(255,255,255,.35)" : "rgba(0,0,0,.3)") : S.num};margin-top:4px;` : ""}user-select:none`;
-        popBody.appendChild(sep);
-      }
       const row = document.createElement("div");
       row.draggable = true;
       const changed = lastRes[t] != null && lastRes[t] !== n;
       const sel = t === selTheme;
-      const base = sel ? (S.sel || "#ffeedd") : changed ? (S.chg || "#ffeeb0") : S.mac ? "transparent" : idx % 2 ? S.zebra : S.bg;
+      const base = sel ? (S.sel || "#ffeedd") : changed ? (S.chg || "#ffeeb0") : S.mac ? "transparent" : idx % 2 ? S.zebra : S.glass ? "transparent" : S.bg;
       const barC = sel ? "#ffd9b8" : S.rainbow ? S.rainbow[idx % S.rainbow.length] : S.bar;
       const bar = n && !S.mac ? `linear-gradient(90deg,${barC} ${Math.round(n / max * 100)}%,transparent 0)` : "none";
       row.style.cssText = S.mac
