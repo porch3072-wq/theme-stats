@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.9.0
+// @version      2.10.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 질문하기)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -18,7 +18,7 @@
 'use strict';
 
 const run = () => {
-  const themes = {"가을동화":["가동"],"구름":[],"기로연":["기로연가족"],"달항아리":["달","그냥달"],"돌상별채":["별채","전통"],"돌상안채":[],"돌쇠":[],"동백이":[],"동백포차":["포차","동백"],"드리밍":[],"러브스토리":["벌룬","피싱","레인보우","코튼","엘리펀트","돌스","포니","피아노"],"레빗가든":["레빗","래빗","래빗가든"],"레이첼":[],"로켓":[],"루브르":[],"마리오":[],"뤼미에르 블랑슈":["르미에르","뤼미에르","블랑슈","뤼미"],"발레":[],"백달항아리":["백달"],"보름달":[],"봄날애":["봄날"],"블랑":[],"블러쉬 가든":["블러쉬"],"비밀의 화원":["화원"],"슈퍼스타":["슈스"],"아이스크림":["아크"],"애비뉴엘":["에비","에뉴","애비","애비뉴앨","애비뉴"],"왕의 품격":["왕품"],"청오름":[],"캔디팝":[],"코코 앤 테디":["코코","테디"],"코티지":[],"크리미 모닝":["크리미"],"타이니 그린하우스":["타이니"],"토마토 수프":["토마토"],"파티돌상":["파티"],"퓨어플라워":["퓨플"],"피치 코랄 블로썸":["피치"],"핑크블랑":["핑블"],"해를 품은 달":["해품달"],"해피 바쓰":["바스","바쓰"],"행복상회":["행상"],"루즈 드 노엘":["루즈","노엘"],"솜사탕":["솜"],"은하수":["밀키웨이","밀키"]};
+  const themes = {"가을동화":["가동"],"구름":[],"기로연":["기로연가족"],"달항아리":["달","그냥달"],"돌상별채":["별채","전통"],"돌상안채":[],"돌쇠":[],"동백이":[],"동백포차":["포차","동백"],"드리밍":[],"러브스토리":["벌룬","피싱","레인보우","코튼","엘리펀트","돌스","포니","피아노"],"레빗가든":["레빗","래빗","래빗가든"],"레이첼":[],"로켓":[],"루브르":[],"마리오":[],"뤼미에르 블랑슈":["르미에르","뤼미에르","블랑슈","뤼미"],"발레":[],"백달항아리":["백달"],"보름달":[],"봄날애":["봄날"],"블랑":[],"블러쉬 가든":["블러쉬"],"비밀의 화원":["화원"],"슈퍼스타":["슈스"],"아이스크림":["아크"],"애비뉴엘":["에비","에뉴","애비","애비뉴앨","애비뉴"],"왕의 품격":["왕품"],"청오름":[],"캔디팝":[],"코코 앤 테디":["코코","테디"],"코티지":[],"크리미 모닝":["크리미"],"타이니 그린하우스":["타이니"],"토마토 수프":["토마토"],"파티돌상":["파티"],"퓨어플라워":["퓨플"],"피치 코랄 블로썸":["피치"],"핑크블랑":["핑블"],"해를 품은 달":["해품달"],"해피 바쓰":["바스","바쓰"],"행복상회":["행상"],"루즈 드 노엘":["루즈","노엘"],"솜사탕":["솜"],"은하수":["밀키웨이","밀키"],"레트로":[]};
   const ns = s => s.replace(/\s/g, "");
   const nodes = [];
   const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -59,14 +59,20 @@ const run = () => {
     get: (k, d) => { try { return typeof GM_getValue === "function" ? GM_getValue(k, d) : JSON.parse(localStorage.getItem(k) || "null") ?? d; } catch (e) { return d; } },
     set: (k, v) => { try { typeof GM_setValue === "function" ? GM_setValue(k, v) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   };
-  // 색 테마 5종
+  // 색 테마 7종 (글래스 2종 = 반투명 유리)
   const SKINS = {
     lavender: {name: "라벤더", dot: "#cbb8ee", bg: "#fdfcff", head: "#ede7f6", headTx: "#5e4a7a", border: "#ddd3ee", hint: "#f8f6fc", hintTx: "#8a8496", text: "#4a4458", zebra: "#f9f7fc", line: "#f0ecf6", bar: "#ece4f7", num: "#6d5a8a", muted: "#bdb8c6", grip: "#cfc3e6"},
     dark:     {name: "다크", dot: "#3a3f4b", bg: "#23262e", head: "#2d313b", headTx: "#d6dae3", border: "#3a3f4b", hint: "#262a32", hintTx: "#8b92a1", text: "#d0d4dc", zebra: "#272b33", line: "#30343d", bar: "#3a4152", num: "#9fc1ff", muted: "#5c6270", grip: "#4b5263", sel: "#4a3a2c", chg: "#56502c"},
     pink:     {name: "핑크", dot: "#f7b6cb", bg: "#fffafc", head: "#fde4ec", headTx: "#a0506d", border: "#f6cfdc", hint: "#fff3f7", hintTx: "#b48a99", text: "#5a3f49", zebra: "#fff5f8", line: "#fbe6ed", bar: "#fbdbe6", num: "#c0587d", muted: "#d9bfc8", grip: "#f3b9cc"},
     mint:     {name: "민트", dot: "#a8dcc8", bg: "#fafffd", head: "#e0f4ec", headTx: "#3f7a63", border: "#c9e9dc", hint: "#f2fbf7", hintTx: "#7fa597", text: "#3d5249", zebra: "#f4fbf8", line: "#e3f3ec", bar: "#d4efe4", num: "#3b8a6c", muted: "#b5cfc5", grip: "#a8d8c5"},
-    rainbow:  {name: "알록달록", dot: "conic-gradient(#ffb3ba,#ffdfba,#ffffba,#baffc9,#bae1ff,#e0c3fc,#ffb3ba)", bg: "#fffdfb", head: "linear-gradient(90deg,#ffd6dc,#ffe8c9,#fff6c2,#d4f5dd,#d3e9ff,#e8d9fc)", headTx: "#6b5470", border: "#ecdcea", hint: "#fffaf5", hintTx: "#9a8b97", text: "#4f4552", zebra: "#fffaf7", line: "#f3ebef", bar: null, num: "#8a5d9a", muted: "#cbbfc8", grip: "#e0c3fc", rainbow: ["#ffd6dc", "#ffe4c4", "#fff3b8", "#cff2d9", "#cfe6ff", "#e4d4fb"]}
+    rainbow:  {name: "알록달록", dot: "conic-gradient(#ffb3ba,#ffdfba,#ffffba,#baffc9,#bae1ff,#e0c3fc,#ffb3ba)", bg: "#fffdfb", head: "linear-gradient(90deg,#ffd6dc,#ffe8c9,#fff6c2,#d4f5dd,#d3e9ff,#e8d9fc)", headTx: "#6b5470", border: "#ecdcea", hint: "#fffaf5", hintTx: "#9a8b97", text: "#4f4552", zebra: "#fffaf7", line: "#f3ebef", bar: null, num: "#8a5d9a", muted: "#cbbfc8", grip: "#e0c3fc", rainbow: ["#ffd6dc", "#ffe4c4", "#fff3b8", "#cff2d9", "#cfe6ff", "#e4d4fb"]},
+    glassWhite: {name: "화이트 글래스", glass: "light", dot: "radial-gradient(circle at 35% 30%,#ffffff,rgba(235,238,243,.9) 60%,rgba(205,210,220,.9))", bg: "rgba(255,255,255,.42)", extBg: "#f4f5f8", head: "rgba(255,255,255,.38)", headTx: "#3a3d44", border: "rgba(255,255,255,.75)", hint: "rgba(255,255,255,.22)", hintTx: "#6e727b", text: "#2b2d33", zebra: "rgba(255,255,255,.16)", line: "rgba(255,255,255,.5)", bar: "rgba(120,128,142,.2)", num: "#4b5262", muted: "#a2a6af", grip: "rgba(150,156,168,.55)", sel: "rgba(255,190,140,.35)", chg: "rgba(255,230,140,.4)"},
+    glassDark:  {name: "다크 글래스", glass: "dark", dot: "radial-gradient(circle at 35% 30%,#6b6f78,rgba(40,42,48,.95) 60%,#16171b)", bg: "rgba(24,25,30,.55)", extBg: "#1c1d22", head: "rgba(255,255,255,.07)", headTx: "#e8e9ee", border: "rgba(255,255,255,.16)", hint: "rgba(255,255,255,.04)", hintTx: "#a3a6ae", text: "#e3e4e8", zebra: "rgba(255,255,255,.035)", line: "rgba(255,255,255,.08)", bar: "rgba(255,255,255,.14)", num: "#f2f3f6", sw: "#8e929c", muted: "#8a8e97", grip: "rgba(255,255,255,.3)", sel: "rgba(255,170,100,.25)", chg: "rgba(255,220,120,.2)"}
   };
+  // 글래스 테마: 뒤 화면을 흐리게 비추는 유리 질감
+  const glassCss = S => !S.glass ? "" : S.glass === "dark"
+    ? "backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.3),0 18px 48px rgba(0,0,0,.45);"
+    : "backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 1px rgba(255,255,255,.4),0 18px 48px rgba(30,35,50,.2),0 2px 6px rgba(0,0,0,.06);";
   let skinKey = store.get("themeStatSkin", "lavender"); if (!SKINS[skinKey]) skinKey = "lavender";
   let order = store.get("themeStatOrder", null); // 사용자가 끌어서 정한 순서 (없으면 횟수순)
   const POP_W = 290;
@@ -78,7 +84,7 @@ const run = () => {
   const popExt = mkHeadBtn("⧉", "창 밖으로 꺼내기 (별도 창)");
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
-  const SCRIPT_VER = "2.9.0";
+  const SCRIPT_VER = "2.10.0";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
@@ -217,19 +223,19 @@ const run = () => {
   const applySkin = () => {
     const S = SKINS[skinKey];
     const keep = ["position", "top", "left", "width", "height", "display"].map(p => [p, pop.style.getPropertyValue(p)]);
-    pop.style.cssText = `z-index:99998;min-width:220px;min-height:160px;overflow:hidden;flex-direction:column;background:${S.bg};border:1px solid ${S.border};border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.15);font-size:14px;line-height:1.4;color:${S.text};font-family:'Malgun Gothic','맑은 고딕',sans-serif`;
+    pop.style.cssText = `z-index:99998;min-width:220px;min-height:160px;overflow:hidden;flex-direction:column;background:${S.bg};border:1px solid ${S.border};border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.15);font-size:14px;line-height:1.4;color:${S.text};font-family:'Malgun Gothic','맑은 고딕',sans-serif;color-scheme:${S.glass === "dark" ? "dark" : "light"};${glassCss(S)}`;
     keep.forEach(([p, v]) => v && pop.style.setProperty(p, v));
     if (!pop.style.display) pop.style.display = "flex";
     if (ext) Object.assign(pop.style, {border: "none", borderRadius: "0", boxShadow: "none"});
     popHead.style.cssText = `display:flex;align-items:center;gap:8px;padding:10px 12px;background:${S.head};color:${S.headTx};border-bottom:1px solid ${S.border};font-weight:bold;font-size:15px;cursor:${ext ? "default" : "move"};user-select:none;flex:none`;
     popHelpBtn.textContent = helpOn ? "← 통계" : "설명서";
     popHelpBtn.title = helpOn ? "통계로 돌아가기" : "사용법 보기";
-    popHelpBtn.style.cssText = `margin-left:auto;font-size:12px;font-weight:bold;padding:2px 8px;border-radius:8px;cursor:pointer;background:${helpOn ? S.bg : "transparent"};color:${S.headTx};border:1px solid ${S.headTx}55;line-height:1.4`;
+    popHelpBtn.style.cssText = `margin-left:auto;font-size:12px;font-weight:bold;padding:2px 8px;border-radius:8px;cursor:pointer;background:${helpOn ? S.bg : "transparent"};color:${S.headTx};border:1px solid ${S.glass ? S.border : S.headTx + "55"};line-height:1.4`;
     [popExt, popClose].forEach((b, i) => b.style.cssText = `border:none;background:transparent;font-size:17px;font-weight:bold;color:${S.headTx};opacity:.75;cursor:pointer;padding:0 2px;line-height:1;`);
     popBar.style.cssText = `flex:none;display:flex;align-items:center;gap:6px;padding:6px 12px;background:${S.hint};border-bottom:1px solid ${S.line}`;
     skinBtns.forEach(b => { const sk = SKINS[b._k]; b.style.cssText = `width:18px;height:18px;padding:0;border-radius:50%;cursor:pointer;background:${sk.dot};border:${b._k === skinKey ? `2px solid ${S.headTx}` : `1px solid ${S.border}`};box-shadow:${b._k === skinKey ? `0 0 0 2px ${S.bg}` : "none"}`; });
     swWrap.style.cssText = `margin-left:auto;display:flex;align-items:center;gap:5px;font-size:12px;font-weight:bold;color:${S.hintTx};cursor:pointer;user-select:none`;
-    swTrack.style.cssText = `position:relative;display:inline-block;width:32px;height:18px;border-radius:9px;transition:background .15s;background:${scoreOn ? S.num : S.muted}`;
+    swTrack.style.cssText = `position:relative;display:inline-block;width:32px;height:18px;border-radius:9px;transition:background .15s;background:${scoreOn ? (S.sw || S.num) : S.muted}`;
     swKnob.style.cssText = `position:absolute;top:2px;left:${scoreOn ? 16 : 2}px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s`;
     resetBtn.style.cssText = `margin-left:4px;font-size:12px;padding:2px 8px;border-radius:8px;cursor:pointer;background:transparent;color:${S.hintTx};border:1px solid ${S.border}`;
     popHint.style.cssText = `flex:none;padding:5px 12px;font-size:12px;color:${S.hintTx};background:${S.hint};border-bottom:1px solid ${S.line}`;
@@ -238,9 +244,9 @@ const run = () => {
     popHint.style.display = helpOn ? "none" : "block";
     renderHelp(S);
     gripEls.forEach(h => { const [nm, rx, ry] = h._pos; h.style.cssText = `position:absolute;${ry ? "bottom" : "top"}:0;${rx ? "right" : "left"}:0;width:14px;height:14px;z-index:2;cursor:${nm}-resize;background:${ry ? `linear-gradient(${rx ? "135deg" : "225deg"},transparent 50%,${S.grip} 50%)` : "transparent"};display:${ext ? "none" : "block"}`; });
-    popOpen.style.cssText = `position:fixed;right:20px;bottom:70px;z-index:99999;width:38px;height:38px;padding:0;align-items:center;justify-content:center;font-size:18px;line-height:1;border:1.5px solid ${S.border};border-radius:50%;background:${S.head};color:${S.headTx};cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15);display:${popOpen.style.display || "none"}`;
+    popOpen.style.cssText = `position:fixed;right:20px;bottom:70px;z-index:99999;width:38px;height:38px;padding:0;align-items:center;justify-content:center;font-size:18px;line-height:1;border:1.5px solid ${S.border};border-radius:50%;background:${S.head};color:${S.headTx};cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15);${S.glass ? "backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);" : ""}display:${popOpen.style.display || "none"}`;
     placeAboveMag(popOpen);
-    if (ext) ext.document.body.style.background = S.bg;
+    if (ext) ext.document.body.style.background = S.extBg || S.bg;
     renderPop();
   };
 
@@ -336,7 +342,7 @@ const run = () => {
       row.draggable = true;
       const changed = lastRes[t] != null && lastRes[t] !== n;
       const sel = t === selTheme;
-      const base = sel ? (S.sel || "#ffeedd") : changed ? (S.chg || "#ffeeb0") : idx % 2 ? S.zebra : S.bg;
+      const base = sel ? (S.sel || "#ffeedd") : changed ? (S.chg || "#ffeeb0") : idx % 2 ? S.zebra : (S.glass ? "transparent" : S.bg);
       const barC = sel ? "#ffd9b8" : S.rainbow ? S.rainbow[idx % S.rainbow.length] : S.bar;
       const bar = n ? `linear-gradient(90deg,${barC} ${Math.round(n / max * 100)}%,transparent 0)` : "none";
       row.style.cssText = `display:flex;align-items:center;gap:6px;padding:6px 12px 6px 6px;border-bottom:1px solid ${S.line};cursor:pointer;background-color:${base};${n ? "" : `color:${S.muted};`}${sel ? "font-weight:bold;box-shadow:inset 4px 0 0 #f5b68a;" : ""}`;
@@ -736,7 +742,7 @@ const run = () => {
     [/점수.*(바꾸|지정|직접|수정|되돌|원래)|(바꾸|지정|직접|수정|되돌).*점수/, () => `점수 직접 정하기: 칸 클릭 → '5점' 입력\n점수 되돌리기: 칸 클릭 → '${resetWord}' 입력`],
     [/촬마|숨기|숨김|안\s*보이게|끄/, () => "점수·합계 숨기기: 통계창 위쪽 '촬마' 스위치를 끄면 돼요.", () => [swWrap]],
     [/순서|정렬|드래그|횟수순/, () => "순서 바꾸기: 통계창에서 ⠿ 잡고 끌기\n원래대로: '횟수순' 버튼 클릭 (바꾼 순서는 저장돼요)", () => [...rowsEl().slice(0, 3).map(r => r.firstChild), resetBtn.style.display === "none" ? null : resetBtn]],
-    [/색|다크|핑크|민트|라벤더|알록|컬러|테마\s*바꾸/, () => "색 바꾸기: 통계창 위쪽 ● 동그라미 5개 중 하나를 누르세요.", () => skinBtns],
+    [/색|다크|핑크|민트|라벤더|알록|글래스|유리|컬러|테마\s*바꾸/, () => "색 바꾸기: 통계창 위쪽 ● 동그라미 7개 중 하나를 누르세요.", () => skinBtns],
     [/크기|늘리|줄이/, () => "크기 바꾸기: 통계창 네 모서리 중 하나를 잡고 끌면 돼요.", () => gripEls],
     [/밖|꺼내|별도\s*창|창\s*빼|⧉/, () => "창 밖으로 빼기: 제목줄 ⧉ 클릭 (되돌리기는 ⇲)\n크롬이 막으면 주소창 팝업 차단 아이콘에서 '항상 허용'.", () => [popExt]],
     [/자물쇠|잠금|버튼.*(옮|이동|위치)|(옮|이동).*버튼/, () => "📊 버튼 옮기기: 버튼에 마우스 올리면 🔒가 보여요 → 🔒 눌러 풀고(🔓) 끌어서 옮긴 뒤 다시 잠그면 저장돼요.\n🔒 오른쪽 클릭하면 원래 자리로."],
@@ -756,7 +762,7 @@ const run = () => {
   };
   let lastThemes = [];
   const showTheme = t => { selTheme = t; const n = applyHl(true); renderPop(); const row = rowsEl().find(r => r.children[1] && r.children[1].textContent === t); flash([row]); return n; };
-  const SKIN_WORD = [[/다크|어둡|검정|블랙/, "dark"], [/핑크|분홍/, "pink"], [/민트|초록|녹색/, "mint"], [/라벤더|보라|기본/, "lavender"], [/알록|무지개|컬러풀|화려/, "rainbow"]];
+  const SKIN_WORD = [[/(다크|어두운|검은|블랙)\s*(글래스|유리)/, "glassDark"], [/글래스|유리/, "glassWhite"], [/다크|어둡|검정|블랙/, "dark"], [/핑크|분홍/, "pink"], [/민트|초록|녹색/, "mint"], [/라벤더|보라|기본/, "lavender"], [/알록|무지개|컬러풀|화려/, "rainbow"]];
   // '~해줘'처럼 시키면 직접 실행
   const command = q => {
     if (!/해\s*줘|해줘|줘|바꿔|켜|꺼|열어|닫아|보여|표시|해\s*봐|하자|ㄱㄱ|실행/.test(q)) return null;
