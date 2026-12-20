@@ -664,6 +664,7 @@ const run = () => {
       : "inherit";
     const h = document.createElement("div");
     h.textContent = txt;
+    td._headColor = color === "inherit" ? "#6b7a88" : color;
     h.style.cssText = `font-weight:bold;color:${color};border-bottom:1px solid currentColor;margin-bottom:2px;padding-bottom:1px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis`;
     td.insertBefore(h, td.firstChild); td._headEl = h;
   });
@@ -703,7 +704,43 @@ const run = () => {
     if (warns.length) { const w = document.createElement("div"); w.textContent = warns.join(" / "); w.style.cssText = "font-size:10.5px;color:#c0532b;margin-top:1px"; c.appendChild(w); }
     td.appendChild(c); td._card = c;
   };
-  const updateScores = () => { updateScores0(); headCells.forEach(layoutCard); };
+  // 태그형(A안): 헤드라인은 색 배지, 점수는 오른쪽 위 배지, 테마는 연두색 칩, 경고는 빨간 칩
+  const chip = (txt, fg, bg, bd, bold) => { const c = document.createElement("span"); c.textContent = txt; c.title = txt; c.style.cssText = `display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:1.45;font-weight:${bold ? 600 : "normal"};color:${fg};background:${bg};border:1px solid ${bd};border-radius:9px;padding:0 6px`; return c; };
+  const layoutTag = td => {
+    const srcEls = [td._foundEl, td._exEl, td._tag];
+    const memo = !!(td._foundEl && /📝/.test(td._foundEl.textContent));
+    const items = srcEls.flatMap(e => e ? e.textContent.split("✔").map(x => x.replace("📝", "").trim()).filter(Boolean) : []);
+    const warns = [];
+    if (td._tTag) warns.push(td._tTag.textContent.trim());
+    if (td._orEl) warns.push("⚠ OR");
+    if (td._hashEl && td._hashOn) warns.push("⚠ #");
+    [...srcEls, td._tTag, td._orEl, td._hashEl, td._sTag].forEach(e => { if (e) e.style.setProperty("display", "none", "important"); });
+    const v = r1(scoreOf(td));
+    if (td._card) { td._card.remove(); td._card = null; }
+    const sc = v ? chip(`${v}점${td._ovr != null ? " ✎" : ""}`, "#1f4e8c", "#fff", "#b9cbe6", true) : null;
+    if (sc) { sc.className = "theme-score-tag"; sc.style.flex = "none"; }
+    const h = td._headEl;
+    if (h) {
+      const t = h._txt || (h._txt = h.textContent);
+      h.textContent = "";
+      h.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:4px;margin:0 0 3px;pointer-events:none;white-space:nowrap;writing-mode:horizontal-tb";
+      const bd = document.createElement("span"); bd.textContent = t;
+      bd.style.cssText = `min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;font-weight:700;line-height:1.5;color:#fff;background:${td._headColor || "#6b7a88"};border-radius:4px;padding:0 6px`;
+      h.appendChild(bd); if (sc) h.appendChild(sc);
+    }
+    if (!items.length && !warns.length && !(sc && !h)) return;
+    const c = document.createElement("div");
+    c.style.cssText = "margin-top:4px;text-align:left;writing-mode:horizontal-tb;font-weight:normal";
+    const row = (list) => { const r = document.createElement("div"); r.style.cssText = "display:flex;flex-wrap:wrap;gap:3px;margin-top:3px"; list.forEach(x => r.appendChild(x)); return r; };
+    const ch = items.map(x => chip(x, "#22603a", "#e3f4e8", "#bfe2c9"));
+    if (memo && ch[0]) { ch[0].textContent = "📝 " + ch[0].textContent; ch[0].title = `메모에서 찾음: ${td._fromMemo || ""}`; }
+    if (sc && !h) ch.unshift(sc);
+    if (ch.length) c.appendChild(row(ch));
+    if (warns.length) c.appendChild(row(warns.map(w => chip(w, "#b3261e", "#fdecea", "#f6c9c4", true))));
+    td.appendChild(c); td._card = c;
+  };
+  const CELL_LOOK = "tag"; // "tag" = A안 태그형, "card" = C안 결과 카드
+  const updateScores = () => { updateScores0(); headCells.forEach(CELL_LOOK === "tag" ? layoutTag : layoutCard); };
   const updateScores0 = () => cols.forEach(k => {
     k.cells.forEach(td => { const v = r1(scoreOf(td)); if (!v) { if (td._sTag) { td._sTag.remove(); td._sTag = null; } return; } if (!td._sTag) { td._sTag = document.createElement("div"); td._sTag.className = "theme-score-tag"; td._sTag.style.cssText = "font-size:13px;line-height:1.2;font-weight:bold;color:#0d3c8c;white-space:nowrap;writing-mode:horizontal-tb;margin-top:2px"; td.appendChild(td._sTag); } td._sTag.textContent = td._ovr != null ? `${v}점 ✎` : `${v}점`; });
     if (!k.target) return;
