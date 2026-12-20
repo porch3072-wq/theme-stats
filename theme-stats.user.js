@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.15.0
+// @version      2.16.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 업데이트 알림)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -101,7 +101,7 @@ const run = () => {
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
   const popMin = mkHeadBtn("", "최소화 (📊 버튼으로)");
-  const SCRIPT_VER = "2.15.0";
+  const SCRIPT_VER = "2.16.0";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
@@ -163,7 +163,8 @@ const run = () => {
       ["여러 개 입력하기", "칸 클릭 → '가동, 레빗' 입력"],
       ["형제 테마 입력하기", "칸 클릭 → '#가동' 입력"],
       ["기념컷 입력하기", "칸 클릭 → '별채(기념컷)' 입력"],
-      ["주니어 테마", "주니어 칸에서만 체크 · 1점 (아기자기 0.5점)"],
+      ["주니어 테마", "일반 테마처럼 체크 · 1점 (아기자기 0.5점)"],
+      ["쌍둥이 각각 테마", "(쌍) 칸에서 '각 해품달' → 2번 체크"],
       ["하나만 지우기", "칸 클릭 → '-가동' 입력"],
       ["모두 지우기", "@clear"],
       ["점수 직접 정하기", "칸 클릭 → '5점' 입력"],
@@ -480,7 +481,13 @@ const run = () => {
   const markOr = td => { td._or = true; td.style.setProperty("outline", OR_LINE, "important"); const tag = document.createElement("div"); tag.textContent = "⚠ OR"; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e53935;background:#fdecef;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); orCells.push(td._raw); };
   const hashCells = [];
   const markHash = td => { const tag = document.createElement("div"); tag.textContent = "⚠ #"; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e53935;background:#fdecef;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); hashCells.push(td._raw); };
-  const aLabel = td => { const hl = [...(td._hash || [])]; return (td._found || []).map(t => { if ((td._memAuto || []).includes(t)) return `${t}(기념컷)`; const i = hl.indexOf(t); if (i >= 0) { hl.splice(i, 1); return `${t}(형제)`; } return t; }); };
+  // 쌍둥이 '각각' 테마: 2번 센 테마를 '각각해품달'처럼 한 번만 표시
+  const eachFold = (ts, labels, each) => { const left = [...(each || [])], skip = {}, out = []; ts.forEach((t, i) => { if (skip[t] > 0) { skip[t]--; return; } const k = left.indexOf(t); if (k >= 0) { left.splice(k, 1); skip[t] = (skip[t] || 0) + 1; out.push(`각각${labels[i]}`); } else out.push(labels[i]); }); return out; };
+  const EACH_RE = /(^|[^가-힣])(각각|둘다|각자|각)\s*/g;
+  const themeKeys = () => themeKeys.v || (themeKeys.v = [...Object.keys(lookup), ...Object.keys(jLookup)].sort((x, y) => y.length - x.length));
+  const findEach = src => { const out = []; let m; EACH_RE.lastIndex = 0; while ((m = EACH_RE.exec(src))) { const rest = ns(src.slice(m.index + m[0].length)); const k = themeKeys().find(w => rest.startsWith(w)); if (k) out.push(lookup[k] || jLookup[k]); } return out; };
+  const aLabel = td => eachFold(td._found || [], aLabelBase(td), td._each);
+  const aLabelBase = td => { const hl = [...(td._hash || [])]; return (td._found || []).map(t => { if ((td._memAuto || []).includes(t)) return `${t}(기념컷)`; const i = hl.indexOf(t); if (i >= 0) { hl.splice(i, 1); return `${t}(형제)`; } return t; }); };
   const isEmptyCell = v => { const toks = v.split(/[\s,，\/&+·()\[\]♥❤~\-]+/).filter(Boolean).filter(w => !/^[\d.:]+$/.test(w)); if (!toks.length) return true; return toks.length === 2 && toks.every(w => /^[가-힣]{2,4}$/.test(w)); };
   const blue = [], fixCells = [];
   const mkExtra = td => { td._autoCell = true; td._auto = 0; td._found = []; td._themes = []; td._famIn = []; td.style.cursor = "pointer"; fixCells.push(td); };
@@ -549,9 +556,13 @@ const run = () => {
       }
     }
     // 자동 체크는 같은 테마 1번만 (형제 #표시된 만큼만 추가 허용). 직접 입력은 제한 없음
-    { const allow = {}, seen = {}; (td._hash || []).forEach(t => allow[t] = (allow[t] || 0) + 1);
+    // 쌍둥이 '(쌍)' 칸: 테마 앞에 각각/둘다/각자/각 → 그 테마 2번 체크
+    td._twin = /\(쌍\)/.test(td._hid);
+    td._each = td._twin ? findEach(vis + "\n" + (td._fromMemo || "")).filter((t, i, a) => r.found.includes(t) && a.indexOf(t) === i) : [];
+    { const allow = {}, seen = {}; (td._hash || []).forEach(t => allow[t] = (allow[t] || 0) + 1); td._each.forEach(t => allow[t] = (allow[t] || 0) + 1);
       r.found = r.found.filter(t => { seen[t] = (seen[t] || 0) + 1; return seen[t] <= 1 + (MEM.includes(t) ? 0 : (allow[t] || 0)); });
-      r.ex = r.ex.filter((w, i, arr) => arr.indexOf(w) === i); }
+      r.ex = r.ex.filter((w, i, arr) => arr.indexOf(w) === i);
+      td._each.forEach(t => { const c = r.found.filter(x => x === t).length; if (c < 2) r.found.splice(r.found.indexOf(t) + 1, 0, t); }); }
     // '기로연가족'은 1.5점 (기본 1점 + 0.5)
     td._bonus = r.found.includes("기로연") && /기로연가족/.test(ns(vis) + ns(td._fromMemo || "")) ? 0.5 : 0;
     td._memAuto = /기념컷/.test(ns(vis)) ? MEM.filter(t => r.found.includes(t)) : [];
@@ -561,7 +572,7 @@ const run = () => {
     if (found) {
       found.forEach(t => res[t]++);
       if (td._fam) { td.style.setProperty("background", "transparent", "important"); }
-      if (found.length) { td._foundEl = checkTag(aLabel({_found: found, _memAuto: td._memAuto, _hash: td._hash})); if (td._fromMemo) { td._foundEl.textContent = "📝 " + td._foundEl.textContent; td._foundEl.title = `메모에서 찾음: 촬영내용:${td._fromMemo}`; } td.appendChild(td._foundEl); }
+      if (found.length) { td._foundEl = checkTag(aLabel({_found: found, _memAuto: td._memAuto, _hash: td._hash, _each: td._each})); if (td._fromMemo) { td._foundEl.textContent = "📝 " + td._foundEl.textContent; td._foundEl.title = `메모에서 찾음: 촬영내용:${td._fromMemo}`; } td.appendChild(td._foundEl); }
       td._gen = found.length; td._found = found; td._count = found.length + td._memAuto.length; checkT(td, td._count);
       td._autoCell = true; td._auto = found.length; td._themes = []; td._famIn = []; td.style.cursor = "pointer"; fixCells.push(td);
       if (isOr) markOr(td); if (isHash) markHash(td); return;
@@ -606,7 +617,8 @@ const run = () => {
     k.tag.textContent = `합계 ${s}점`;
   });
   updateScores();
-  const hLabel = td => { const hl = [...(td._hashIn || [])]; const ml = [...(td._memIn || [])]; return td._themes.map(t => { const mi = ml.indexOf(t); if (mi >= 0) { ml.splice(mi, 1); return `${t}(기념컷)`; } const h = hl.indexOf(t); if (h >= 0) { hl.splice(h, 1); return `${t}(형제)`; } return t; }); };
+  const hLabel = td => eachFold(td._themes, hLabelBase(td), td._eachIn);
+  const hLabelBase = td => { const hl = [...(td._hashIn || [])]; const ml = [...(td._memIn || [])]; return td._themes.map(t => { const mi = ml.indexOf(t); if (mi >= 0) { ml.splice(mi, 1); return `${t}(기념컷)`; } const h = hl.indexOf(t); if (h >= 0) { hl.splice(h, 1); return `${t}(형제)`; } return t; }); };
   const refresh = td => {
     if (td._tag) { td._tag.remove(); td._tag = null; }
     const all = [...hLabel(td).map(t => `✔ ${t}`), ...td._famIn.map(w => `✔ ${famName(w)}`)];
@@ -671,11 +683,20 @@ const run = () => {
       (td._exList || []).forEach(w => { exCount(w, -1); msg.push(`↩️ ${famName(w)} 체크 해제`); });
       if (td._found) td._found = []; td._memAuto = []; td._hash = []; td._exList = [];
       td._themes.forEach(t => { res[t]--; msg.push(`↩️ ${t} -1 → 지금 ${res[t]}회`); });
-      td._themes = []; td._hashIn = []; td._memIn = []; td._bonus = 0; td._bonusIn = 0;
+      td._themes = []; td._hashIn = []; td._memIn = []; td._each = []; td._eachIn = []; td._bonus = 0; td._bonusIn = 0;
       td._famIn.forEach(w => { exCount(w, -1); msg.push(`↩️ ${famName(w)} 체크 해제`); }); td._famIn = [];
       if (td._ovr != null) { td._ovr = null; msg.push("↩️ 직접 지정한 점수 해제"); }
     } else {
-      ans.split(/[,，]/).map(s => s.trim()).filter(Boolean).forEach(s => {
+      // '각 해품달' 처럼 입력하면 해품달 2번 + '각각' 표시
+      td._eachIn = td._eachIn || [];
+      ans.split(/[,，]/).map(s => s.trim()).filter(Boolean).flatMap(s => {
+        const m = s.match(/^(-?\s*(?:@?\s*#\s*@?)?)\s*(각각|둘다|각자|각)\s*(.+)$/);
+        if (!m || lookup[ns(s.replace(/^-/, ""))] || jLookup[ns(s.replace(/^-/, ""))]) return [s];
+        const t = lookup[ns(m[3])] || jLookup[ns(m[3])]; if (!t) return [s];
+        if (m[1].trim().startsWith("-")) { const k = td._eachIn.indexOf(t); if (k >= 0) td._eachIn.splice(k, 1); else { const j = (td._each || []).indexOf(t); if (j >= 0) td._each.splice(j, 1); } }
+        else td._eachIn.push(t);
+        return [m[1] + m[3], m[1] + m[3]];
+      }).forEach(s => {
         const sk = ns(s);
         if (sk === ns(resetWord)) { td._ovr = null; msg.push("↩️ 원래 점수로 계산"); return; }
         if (/^\d+(\.\d+)?점$/.test(sk)) { td._ovr = parseFloat(sk); msg.push(`✎ 이 칸 점수 ${td._ovr}점으로 지정`); return; }
