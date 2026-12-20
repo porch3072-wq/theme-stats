@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.19.0
+// @version      2.20.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 업데이트 알림)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -101,7 +101,7 @@ const run = () => {
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
   const popMin = mkHeadBtn("", "최소화 (📊 버튼으로)");
-  const SCRIPT_VER = "2.19.0";
+  const SCRIPT_VER = "2.20.0";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
@@ -141,7 +141,7 @@ const run = () => {
   const popTabs = document.createElement("div"); // 일반/가족/주니어 책갈피 탭 (아래 목록과 이어짐)
   popHint.textContent = "이름 클릭: 해당 칸 주황 표시 · ⠿ 끌기: 순서 변경";
   // 점수 표시 온/오프 스위치 ('촬마')
-  let scoreOn = false; // '촬마' 스위치는 항상 꺼진 상태로 시작
+  let scoreOn = store.get("themeStatScoreOn2", false) === true; // '촬마' 스위치: 마지막 설정 기억 (처음엔 꺼짐)
   const scoreStyle = () => {
     let st = document.getElementById("theme-score-style");
     if (!st) { st = document.createElement("style"); st.id = "theme-score-style"; (document.head || document.documentElement).appendChild(st); }
@@ -153,7 +153,7 @@ const run = () => {
   const swTrack = document.createElement("span"), swKnob = document.createElement("span");
   swTrack.appendChild(swKnob); swWrap.append(swText, swTrack);
   swWrap.title = "각 칸 점수와 맨 위 합계 보이기/숨기기";
-  swWrap.onclick = e => { e.preventDefault(); e.stopPropagation(); scoreOn = !scoreOn; store.set("themeStatScoreOn", scoreOn); scoreStyle(); applySkin(); toast(scoreOn ? "점수·합계 표시 켬" : "점수·합계 표시 끔", true); };
+  swWrap.onclick = e => { e.preventDefault(); e.stopPropagation(); scoreOn = !scoreOn; store.set("themeStatScoreOn2", scoreOn); scoreStyle(); applySkin(); toast(scoreOn ? "점수·합계 표시 켬" : "점수·합계 표시 끔", true); };
   popBar.append(...skinBtns, swWrap, resetBtn);
   const popBody = document.createElement("div");
   // 설명서
@@ -616,7 +616,7 @@ const run = () => {
       const GIRO_IN = /^(돌상|단독|돌잡이|기념컷|가족기념컷|소가족|가족)$/;
       //  괄호 안에 기념컷/가족기념컷/소가족이 없으면 (단독,돌잡이) → '기로연돌상2개' 1테마 1점
       const dol = [...src.matchAll(td._giroCell ? /(돌상)?\s*[(（]([^)）]*)[)）]/g : /기로연\s*(돌상)?\s*[(（]([^)）]*)[)）]/g)].map(m => [m[1], m[2].split(/[,，+\/·&\s]+/).filter(Boolean)]).find(([d, tk]) => (d || tk.length >= 2) && tk.length && tk.every(w => GIRO_IN.test(w)));
-      if (dol) { if (dol[1].some(w => /기념컷|소가족/.test(w))) lab.push("기로연돌상3개", null); else lab.push("기로연돌상2개"); }
+      if (dol) { if (dol[1].some(w => /기념컷|가족/.test(w))) lab.push("기로연돌상3개", null); else lab.push("기로연돌상2개"); }
       else if (/기로연\s*돌상/.test(src)) lab.push("기로연돌상3개", null);
       if (/단독/.test(out)) lab.push("기로연단독");
       if (/가족/.test(out)) { lab.push("기로연가족"); td._bonus += 0.5; }
