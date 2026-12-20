@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.16.0
+// @version      2.17.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 업데이트 알림)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -101,7 +101,7 @@ const run = () => {
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
   const popMin = mkHeadBtn("", "최소화 (📊 버튼으로)");
-  const SCRIPT_VER = "2.16.0";
+  const SCRIPT_VER = "2.17.0";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
@@ -135,10 +135,13 @@ const run = () => {
   resetBtn.title = "끌어서 바꾼 순서를 지우고 횟수 많은 순으로";
   resetBtn.onclick = e => { e.stopPropagation(); order = null; store.set("themeStatOrder", null); renderPop(); toast("순서를 횟수순으로 되돌렸어요", true); };
   const popHint = document.createElement("div");
+  // 테마 검색: 이름을 입력하면 통계표에서 그 테마를 누른 것과 같음
+  const popSearch = document.createElement("input");
+  popSearch.type = "search"; popSearch.placeholder = "🔍 테마 검색 (엔터)";
   const popTabs = document.createElement("div"); // 일반/가족/주니어 책갈피 탭 (아래 목록과 이어짐)
   popHint.textContent = "이름 클릭: 해당 칸 주황 표시 · ⠿ 끌기: 순서 변경";
   // 점수 표시 온/오프 스위치 ('촬마')
-  let scoreOn = store.get("themeStatScoreOn", true) !== false;
+  let scoreOn = false; // '촬마' 스위치는 항상 꺼진 상태로 시작
   const scoreStyle = () => {
     let st = document.getElementById("theme-score-style");
     if (!st) { st = document.createElement("style"); st.id = "theme-score-style"; (document.head || document.documentElement).appendChild(st); }
@@ -175,6 +178,7 @@ const run = () => {
       ["순서 되돌리기", "'횟수순' 클릭"],
       ["창 밖으로 빼기", "⧉ 클릭 (되돌리기 ⇲)"],
       ["크기 바꾸기", "모서리 잡고 끌기"],
+      ["테마 찾기", "검색칸에 이름 입력 → 엔터"],
       ["색 바꾸기", "위쪽 ● 클릭"],
       ["점수 숨기기", "'촬마' 스위치 끄기"]]],
     ["경고 표시", [
@@ -230,7 +234,7 @@ const run = () => {
       });
     });
   };
-  pop.append(popHead, updEl, popBar, popHint, popTabs, popBody, popHelp);
+  pop.append(popHead, updEl, popBar, popHint, popSearch, popTabs, popBody, popHelp);
   const gripEls = [];
   [["nw", 0, 0], ["ne", 1, 0], ["sw", 0, 1], ["se", 1, 1]].forEach(([nm, rx, ry]) => {
     const h = document.createElement("div");
@@ -289,6 +293,7 @@ const run = () => {
     popBar.style.display = helpOn ? "none" : "flex";
     popHint.style.display = helpOn ? "none" : "block";
     popTabs.style.display = helpOn ? "none" : "flex";
+    popSearch.style.cssText = `flex:none;display:${helpOn ? "none" : "block"};margin:${S.mac ? "0 8px 6px" : "4px 8px"};padding:5px 9px;font:inherit;font-size:12.5px;border-radius:8px;outline:none;border:1px solid ${S.border};background:${S.group || S.bg};color:${S.text}`;
     renderHelp(S);
     gripEls.forEach(h => { const [nm, rx, ry] = h._pos; h.style.cssText = `position:absolute;${ry ? "bottom" : "top"}:0;${rx ? "right" : "left"}:0;width:14px;height:14px;z-index:2;cursor:${nm}-resize;background:${ry ? `linear-gradient(${rx ? "135deg" : "225deg"},transparent 50%,${S.grip} 50%)` : "transparent"};display:${ext ? "none" : "block"}`; });
     popOpen.style.cssText = `position:fixed;right:20px;bottom:70px;z-index:99999;width:38px;height:38px;padding:0;align-items:center;justify-content:center;font-size:18px;line-height:1;border:1.5px solid ${S.border};border-radius:50%;background:${S.head};color:${S.headTx};cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15);${S.mac ? "backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);" : ""}display:${popOpen.style.display || "none"}`;
@@ -425,6 +430,7 @@ const run = () => {
       if (S.mac === "widget") { const ic = document.createElement("span"); ic.textContent = t[0]; ic.style.cssText = `flex:none;width:20px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;background:${S.icons[idx % S.icons.length]}`; extras.push(ic); }
       const mb = document.createElement("span");
       if (S.mac) { mb.style.cssText = `flex:none;width:64px;height:5px;border-radius:3px;overflow:hidden;background:${sel && S.selTx ? "rgba(255,255,255,.3)" : S.track}`; const fill = document.createElement("b"); fill.style.cssText = `display:block;height:100%;border-radius:3px;width:${Math.round(n / max * 100)}%;background:${sel && S.selTx ? "#fff" : S.rainbow ? `linear-gradient(90deg,${S.rainbow[idx % S.rainbow.length]},${S.rainbow[(idx + 1) % S.rainbow.length]})` : S.bar}`; mb.appendChild(fill); }
+      row._t = t;
       row.title = `${t}: ${n}회 (누르면 해당 칸 표시 · 끌면 순서 변경)`;
       row.onclick = e => {
         e.stopPropagation();
@@ -462,6 +468,25 @@ const run = () => {
   };
   /* ===== 팝업 끝 ===== */
   
+  const findTheme = q => {
+    q = ns(q || ""); if (!q) return null;
+    const ex = lookup[q] || jLookup[q] || famCanon[famLookup[q]] || (res[q] != null ? q : null);
+    if (ex) return ex;
+    const names = GROUPS.flatMap(([, n]) => n);
+    return names.find(t => ns(t).startsWith(q)) || names.find(t => ns(t).includes(q)) || (Object.entries(lookup).find(([w]) => w.startsWith(q)) || [])[1] || null;
+  };
+  const doSearch = (quiet) => {
+    const t = findTheme(popSearch.value);
+    if (!t) { if (!quiet && popSearch.value.trim()) toast(`'${popSearch.value.trim()}' 테마를 못 찾았어요`, false); return; }
+    selTheme = t;
+    const gi = GROUPS.findIndex(([, n]) => n.includes(t)); if (gi >= 0 && gi !== grpTab) { grpTab = gi; store.set("themeStatGroup", gi); }
+    const cnt = applyHl(true); renderPop();
+    const row = [...popBody.children].find(r => r._t === t); if (row) row.scrollIntoView({block: "center"});
+    toast(cnt ? `🟧 ${t} 들어간 칸 ${cnt}개 표시` : `${t} 들어간 칸이 없어요`, !!cnt);
+  };
+  popSearch.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") doSearch(false); if (e.key === "Escape") { popSearch.value = ""; selTheme = null; clearHl(); renderPop(); } });
+  popSearch.addEventListener("search", () => { if (!popSearch.value) { selTheme = null; clearHl(); renderPop(); } });
+  popSearch.addEventListener("mousedown", e => e.stopPropagation());
   const show = () => { console.table(Object.entries(res).map(([테마, 횟수]) => ({테마, 횟수})).sort((x, y) => y.횟수 - x.횟수)); if (selTheme) applyHl(false); renderPop(); };
   const oldT = document.getElementById("theme-toast"); if (oldT) oldT.remove();
   const toastEl = document.createElement("div"); toastEl.id = "theme-toast";
@@ -480,12 +505,14 @@ const run = () => {
   const orCells = [];
   const markOr = td => { td._or = true; td.style.setProperty("outline", OR_LINE, "important"); const tag = document.createElement("div"); tag.textContent = "⚠ OR"; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e53935;background:#fdecef;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); orCells.push(td._raw); };
   const hashCells = [];
-  const markHash = td => { const tag = document.createElement("div"); tag.textContent = "⚠ #"; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e53935;background:#fdecef;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); hashCells.push(td._raw); };
+  const markHash = td => { const tag = document.createElement("div"); tag.textContent = "⚠ #"; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e53935;background:#fdecef;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); td._hashEl = tag; hashCells.push(td._raw); };
+  // 녹색 체크에 (형제)가 있으면 ⚠ # 경고 숨김
+  const updHash = td => { if (td._hashEl) td._hashEl.style.display = /\(형제\)/.test([td._foundEl, td._tag, td._exEl].map(e => e ? e.textContent : "").join(" ")) ? "none" : "inline-block"; };
   // 쌍둥이 '각각' 테마: 2번 센 테마를 '각각해품달'처럼 한 번만 표시
   const eachFold = (ts, labels, each) => { const left = [...(each || [])], skip = {}, out = []; ts.forEach((t, i) => { if (skip[t] > 0) { skip[t]--; return; } const k = left.indexOf(t); if (k >= 0) { left.splice(k, 1); skip[t] = (skip[t] || 0) + 1; out.push(`각각${labels[i]}`); } else out.push(labels[i]); }); return out; };
   const EACH_RE = /(^|[^가-힣])(각각|둘다|각자|각)\s*/g;
   const themeKeys = () => themeKeys.v || (themeKeys.v = [...Object.keys(lookup), ...Object.keys(jLookup)].sort((x, y) => y.length - x.length));
-  const findEach = src => { const out = []; let m; EACH_RE.lastIndex = 0; while ((m = EACH_RE.exec(src))) { const rest = ns(src.slice(m.index + m[0].length)); const k = themeKeys().find(w => rest.startsWith(w)); if (k) out.push(lookup[k] || jLookup[k]); } return out; };
+  const findEach = src => { const out = []; let m; EACH_RE.lastIndex = 0; while ((m = EACH_RE.exec(src))) { const rest = ns(src.slice(m.index + m[0].length)); const k = themeKeys().find(w => rest.startsWith(w)); if (k) out.push([lookup[k] || jLookup[k], m[2]]); } return out; };
   const aLabel = td => eachFold(td._found || [], aLabelBase(td), td._each);
   const aLabelBase = td => { const hl = [...(td._hash || [])]; return (td._found || []).map(t => { if ((td._memAuto || []).includes(t)) return `${t}(기념컷)`; const i = hl.indexOf(t); if (i >= 0) { hl.splice(i, 1); return `${t}(형제)`; } return t; }); };
   const isEmptyCell = v => { const toks = v.split(/[\s,，\/&+·()\[\]♥❤~\-]+/).filter(Boolean).filter(w => !/^[\d.:]+$/.test(w)); if (!toks.length) return true; return toks.length === 2 && toks.every(w => /^[가-힣]{2,4}$/.test(w)); };
@@ -558,7 +585,8 @@ const run = () => {
     // 자동 체크는 같은 테마 1번만 (형제 #표시된 만큼만 추가 허용). 직접 입력은 제한 없음
     // 쌍둥이 '(쌍)' 칸: 테마 앞에 각각/둘다/각자/각 → 그 테마 2번 체크
     td._twin = /\(쌍\)/.test(td._hid);
-    td._each = td._twin ? findEach(vis + "\n" + (td._fromMemo || "")).filter((t, i, a) => r.found.includes(t) && a.indexOf(t) === i) : [];
+    //  주니어 테마는 (쌍) 없어도 각각/각자/둘다 + 테마면 2번 체크
+    td._each = findEach(vis + "\n" + (td._fromMemo || "")).filter(([t, w]) => td._twin || (JR[t] && w !== "각")).map(([t]) => t).filter((t, i, a) => r.found.includes(t) && a.indexOf(t) === i);
     { const allow = {}, seen = {}; (td._hash || []).forEach(t => allow[t] = (allow[t] || 0) + 1); td._each.forEach(t => allow[t] = (allow[t] || 0) + 1);
       r.found = r.found.filter(t => { seen[t] = (seen[t] || 0) + 1; return seen[t] <= 1 + (MEM.includes(t) ? 0 : (allow[t] || 0)); });
       r.ex = r.ex.filter((w, i, arr) => arr.indexOf(w) === i);
@@ -617,9 +645,11 @@ const run = () => {
     k.tag.textContent = `합계 ${s}점`;
   });
   updateScores();
+  headCells.forEach(updHash);
   const hLabel = td => eachFold(td._themes, hLabelBase(td), td._eachIn);
   const hLabelBase = td => { const hl = [...(td._hashIn || [])]; const ml = [...(td._memIn || [])]; return td._themes.map(t => { const mi = ml.indexOf(t); if (mi >= 0) { ml.splice(mi, 1); return `${t}(기념컷)`; } const h = hl.indexOf(t); if (h >= 0) { hl.splice(h, 1); return `${t}(형제)`; } return t; }); };
-  const refresh = td => {
+  const refresh = td => { refresh0(td); updHash(td); };
+  const refresh0 = td => {
     if (td._tag) { td._tag.remove(); td._tag = null; }
     const all = [...hLabel(td).map(t => `✔ ${t}`), ...td._famIn.map(w => `✔ ${famName(w)}`)];
     if (all.length) { const tag = checkTag([]); tag.textContent = all.join("  "); td.appendChild(tag); td._tag = tag; }
