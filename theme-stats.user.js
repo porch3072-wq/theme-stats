@@ -498,8 +498,8 @@ const run = () => {
   document.body.appendChild(toastEl);
   let toastTimer;
   const toast = (msg, good) => { toastEl.textContent = msg; toastEl.style.background = good ? "#e6f4ea" : "#fdecef"; toastEl.style.border = good ? "1px solid #9fd3ae" : "1px solid #f2b8c6"; toastEl.style.display = "block"; clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.style.display = "none", 2500); };
-  const exTag = ex => { const tag = document.createElement("div"); tag.textContent = ex.map(w => `✔ ${famName(w)}`).join("  "); tag.style.cssText = "font-size:12.5px;line-height:1.35;font-weight:bold;color:#4b8060;margin-top:2px"; return tag; };
-  const checkTag = list => { const tag = document.createElement("div"); tag.textContent = list.map(t => `✔ ${t}`).join("  "); tag.style.cssText = "font-size:12.5px;line-height:1.35;font-weight:bold;color:#4b8060;margin-top:2px"; return tag; };
+  const exTag = ex => { const tag = document.createElement("div"); tag.textContent = ex.map(w => `✔ ${famName(w)}`).join("\n"); tag.style.cssText = "font-size:12.5px;line-height:1.35;font-weight:bold;color:#4b8060;margin-top:2px;white-space:pre-line"; return tag; };
+  const checkTag = list => { const tag = document.createElement("div"); tag.textContent = list.map(t => `✔ ${t}`).join("\n"); tag.style.cssText = "font-size:12.5px;line-height:1.35;font-weight:bold;color:#4b8060;margin-top:2px;white-space:pre-line"; return tag; };
   const TRE = /(\d+)\s*T(?![a-z])/;
   const tCells = [];
   const checkT = (td, n) => { const count = td._tExp && n < td._tExp ? n + Math.min(td._ex || 0, td._tExp - n) : n; if (td._tTag) { td._tTag.remove(); td._tTag = null; } td.style.boxShadow = ""; td._tBad = false; if (!td._tExp) return; if (count !== td._tExp) { td._tBad = true; const tag = document.createElement("div"); tag.textContent = `⚠ ${td._tExp}T인데 ${count}개`; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e65100;background:#fff3e0;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); td._tTag = tag; } };
@@ -507,11 +507,11 @@ const run = () => {
   const OR = /(^|[^a-z])or([^a-z]|$)/i;
   const OR_LINE = "2.5px dashed #e53935";
   const orCells = [];
-  const markOr = td => { td._or = true; const tag = document.createElement("div"); td._orEl = tag; tag.textContent = "⚠ OR"; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e53935;background:#fdecef;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); orCells.push(td._raw); };
+  const markOr = td => { td._or = true; const tag = document.createElement("div"); tag.textContent = "⚠ OR"; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e53935;background:#fdecef;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); orCells.push(td._raw); };
   const hashCells = [];
   const markHash = td => { const tag = document.createElement("div"); tag.textContent = "⚠ #"; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e53935;background:#fdecef;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); td._hashEl = tag; hashCells.push(td._raw); };
   // 녹색 체크에 (형제)가 있으면 ⚠ # 경고 숨김
-  const updHash = td => { if (td._hashEl) td._hashEl.style.display = (td._hashOn = !/\(형제\)/.test([td._foundEl, td._tag, td._exEl].map(e => e ? e.textContent : "").join(" "))) ? "inline-block" : "none"; };
+  const updHash = td => { if (td._hashEl) td._hashEl.style.display = /\(형제\)/.test([td._foundEl, td._tag, td._exEl].map(e => e ? e.textContent : "").join(" ")) ? "none" : "inline-block"; };
   // 쌍둥이 '각각' 테마: 2번 센 테마를 '각각해품달'처럼 한 번만 표시
   const eachFold = (ts, labels, each) => { const left = [...(each || [])], skip = {}, out = []; ts.forEach((t, i) => { if (skip[t] > 0) { skip[t]--; return; } const k = left.indexOf(t); if (k >= 0) { left.splice(k, 1); skip[t] = (skip[t] || 0) + 1; out.push(`각각${labels[i]}`); } else out.push(labels[i]); }); return out; };
   // 각각/둘다/각자/각 (+ 주니어는 '각 각', '각자:위시'처럼 띄어쓰기·콜론도 허용)
@@ -664,7 +664,6 @@ const run = () => {
       : "inherit";
     const h = document.createElement("div");
     h.textContent = txt;
-    td._headColor = color === "inherit" ? "#6b7a88" : color;
     h.style.cssText = `font-weight:bold;color:${color};border-bottom:1px solid currentColor;margin-bottom:2px;padding-bottom:1px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis`;
     td.insertBefore(h, td.firstChild); td._headEl = h;
   });
@@ -672,93 +671,24 @@ const run = () => {
   const genPt = td => { const left = [...(td._hash || [])]; const ml = [...(td._memAuto || []), ...(td._memIn || [])]; return [...(td._found || []), ...(td._themes || [])].reduce((s, t) => { const mi = ml.indexOf(t); if (mi >= 0) { ml.splice(mi, 1); return s + 2; } if (MEM.includes(t)) return s + 1; if (JR_PT[t] != null) return s + JR_PT[t]; const i = left.indexOf(t); if (i >= 0) { left.splice(i, 1); return s + 1.5; } return s + 1; }, 0) + 0.5 * (td._hashIn || []).length + (td._bonus || 0) + (td._bonusIn || 0); };
   const scoreOf = td => td._ovr != null ? td._ovr : genPt(td) + [...(td._exList || []), ...(td._famIn || [])].reduce((t, w) => t + famPt(w), 0);
   const r1 = v => Math.round(v * 10) / 10;
-  // 결과 카드: 칸 아래 흰 카드에 테마 수·점수·테마 목록·경고를 모아서 표시 (원래 글씨들은 숨김)
-  const layoutCard = td => {
-    const srcEls = [td._foundEl, td._exEl, td._tag];
-    const memo = !!(td._foundEl && /📝/.test(td._foundEl.textContent));
-    const items = srcEls.flatMap(e => e ? e.textContent.split("✔").map(x => x.replace("📝", "").trim()).filter(Boolean) : []);
-    const warns = [];
-    if (td._tTag) warns.push(td._tTag.textContent.replace("⚠", "").trim());
-    if (td._orEl) warns.push("OR");
-    if (td._hashEl && td._hashOn) warns.push("# 확인");
-    [...srcEls, td._tTag, td._orEl, td._hashEl, td._sTag].forEach(e => { if (e) e.style.setProperty("display", "none", "important"); });
-    const v = r1(scoreOf(td));
-    if (td._card) { td._card.remove(); td._card = null; }
-    if (td._badge) { td._badge.remove(); td._badge = null; }
-    if (warns.length) {
-      const b = document.createElement("span");
-      b.textContent = `⚠ ${warns.length}`; b.title = warns.join(" / ");
-      b.style.cssText = "position:absolute;top:2px;right:3px;z-index:4;font-size:10.5px;line-height:1.4;font-weight:700;color:#fff;background:#e8833a;border-radius:8px;padding:0 5px;pointer-events:none;writing-mode:horizontal-tb";
-      if (getComputedStyle(td).position === "static") td.style.position = "relative";
-      td.appendChild(b); td._badge = b;
-    }
-    if (!items.length && !warns.length && !v) return;
-    const c = document.createElement("div");
-    c.style.cssText = "margin-top:4px;background:rgba(255,255,255,.88);border:1px solid #dde5ee;border-left:3px solid #5aa874;border-radius:5px;padding:2px 5px 3px;text-align:left;writing-mode:horizontal-tb;font-weight:normal;line-height:1.35";
-    const hd = document.createElement("div");
-    hd.style.cssText = "display:flex;justify-content:space-between;gap:4px;font-size:10.5px;color:#7a8796;margin-bottom:1px";
-    const l = document.createElement("span"); l.textContent = `${memo ? "📝 " : ""}테마 ${td._count || items.length}`; if (memo) l.title = `메모에서 찾음: ${td._fromMemo || ""}`;
-    const r = document.createElement("b"); r.className = "theme-score-tag"; r.textContent = v ? `${v}점${td._ovr != null ? " ✎" : ""}` : ""; r.style.color = "#2b4c7e";
-    hd.append(l, r); c.appendChild(hd);
-    items.forEach(x => { const d = document.createElement("div"); d.textContent = `• ${x}`; d.style.cssText = "font-size:11.5px;color:#245c39;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"; d.title = x; c.appendChild(d); });
-    if (warns.length) { const w = document.createElement("div"); w.textContent = warns.join(" / "); w.style.cssText = "font-size:10.5px;color:#c0532b;margin-top:1px"; c.appendChild(w); }
-    td.appendChild(c); td._card = c;
-  };
-  // 태그형(A안): 헤드라인은 색 배지, 점수는 오른쪽 위 배지, 테마는 연두색 칩, 경고는 빨간 칩
-  const chip = (txt, fg, bg, bd, bold) => { const c = document.createElement("span"); c.textContent = txt; c.title = txt; c.style.cssText = `display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:1.45;font-weight:${bold ? 600 : "normal"};color:${fg};background:${bg};border:1px solid ${bd};border-radius:9px;padding:0 6px`; return c; };
-  const layoutTag = td => {
-    const srcEls = [td._foundEl, td._exEl, td._tag];
-    const memo = !!(td._foundEl && /📝/.test(td._foundEl.textContent));
-    const items = srcEls.flatMap(e => e ? e.textContent.split("✔").map(x => x.replace("📝", "").trim()).filter(Boolean) : []);
-    const warns = [];
-    if (td._tTag) warns.push(td._tTag.textContent.trim());
-    if (td._orEl) warns.push("⚠ OR");
-    if (td._hashEl && td._hashOn) warns.push("⚠ #");
-    [...srcEls, td._tTag, td._orEl, td._hashEl, td._sTag].forEach(e => { if (e) e.style.setProperty("display", "none", "important"); });
-    const v = r1(scoreOf(td));
-    if (td._card) { td._card.remove(); td._card = null; }
-    const sc = v ? chip(`${v}점${td._ovr != null ? " ✎" : ""}`, "#1f4e8c", "#fff", "#b9cbe6", true) : null;
-    if (sc) { sc.className = "theme-score-tag"; sc.style.flex = "none"; }
-    const h = td._headEl;
-    if (h) {
-      const t = h._txt || (h._txt = h.textContent);
-      h.textContent = "";
-      h.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:4px;margin:0 0 3px;pointer-events:none;white-space:nowrap;writing-mode:horizontal-tb";
-      const bd = document.createElement("span"); bd.textContent = t;
-      bd.style.cssText = `min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;font-weight:700;line-height:1.5;color:#fff;background:${td._headColor || "#6b7a88"};border-radius:4px;padding:0 6px`;
-      h.appendChild(bd); if (sc) h.appendChild(sc);
-    }
-    if (!items.length && !warns.length && !(sc && !h)) return;
-    const c = document.createElement("div");
-    c.style.cssText = "margin-top:4px;text-align:left;writing-mode:horizontal-tb;font-weight:normal";
-    const row = (list) => { const r = document.createElement("div"); r.style.cssText = "display:flex;flex-wrap:wrap;gap:3px;margin-top:3px"; list.forEach(x => r.appendChild(x)); return r; };
-    const ch = items.map(x => chip(x, "#22603a", "#e3f4e8", "#bfe2c9"));
-    if (memo && ch[0]) { ch[0].textContent = "📝 " + ch[0].textContent; ch[0].title = `메모에서 찾음: ${td._fromMemo || ""}`; }
-    if (sc && !h) ch.unshift(sc);
-    if (ch.length) c.appendChild(row(ch));
-    if (warns.length) c.appendChild(row(warns.map(w => chip(w, "#b3261e", "#fdecea", "#f6c9c4", true))));
-    td.appendChild(c); td._card = c;
-  };
-  const CELL_LOOK = "tag"; // "tag" = A안 태그형, "card" = C안 결과 카드
-  const updateScores = () => { updateScores0(); headCells.forEach(CELL_LOOK === "tag" ? layoutTag : layoutCard); };
-  const updateScores0 = () => cols.forEach(k => {
+  const updateScores = () => cols.forEach(k => {
     k.cells.forEach(td => { const v = r1(scoreOf(td)); if (!v) { if (td._sTag) { td._sTag.remove(); td._sTag = null; } return; } if (!td._sTag) { td._sTag = document.createElement("div"); td._sTag.className = "theme-score-tag"; td._sTag.style.cssText = "font-size:13px;line-height:1.2;font-weight:bold;color:#0d3c8c;white-space:nowrap;writing-mode:horizontal-tb;margin-top:2px"; td.appendChild(td._sTag); } td._sTag.textContent = td._ovr != null ? `${v}점 ✎` : `${v}점`; });
     if (!k.target) return;
     const s = r1(k.cells.reduce((t, td) => t + scoreOf(td), 0));
     if (!k.tag) { k.tag = document.createElement("div"); k.tag.className = "theme-score-tag"; k.tag.style.cssText = "display:block;width:fit-content;clear:both;font-size:12px;line-height:1.3;font-weight:bold;color:#6a1b9a;background:#f3e5f5;border:1px solid #ce93d8;border-radius:3px;padding:0 4px;margin-top:1px;white-space:nowrap;writing-mode:horizontal-tb;word-break:keep-all"; k.target.appendChild(k.tag); }
     k.tag.textContent = `합계 ${s}점`;
   });
-  headCells.forEach(updHash);
   updateScores();
+  headCells.forEach(updHash);
   const hLabel = td => eachFold(td._themes, hLabelBase(td), td._eachIn);
   const hLabelBase = td => { const hl = [...(td._hashIn || [])]; const ml = [...(td._memIn || [])]; return td._themes.map(t => { const mi = ml.indexOf(t); if (mi >= 0) { ml.splice(mi, 1); return `${t}(기념컷)`; } const h = hl.indexOf(t); if (h >= 0) { hl.splice(h, 1); return `${t}(형제)`; } return t; }); };
   const refresh = td => { refresh0(td); updHash(td); };
   const refresh0 = td => {
     if (td._tag) { td._tag.remove(); td._tag = null; }
     const all = [...hLabel(td).map(t => `✔ ${t}`), ...td._famIn.map(w => `✔ ${famName(w)}`)];
-    if (all.length) { const tag = checkTag([]); tag.textContent = all.join("  "); td.appendChild(tag); td._tag = tag; }
+    if (all.length) { const tag = checkTag([]); tag.textContent = all.join("\n"); td.appendChild(tag); td._tag = tag; }
     const n = td._themes.length + td._famIn.length + (td._memIn || []).length;
-    if (td._autoCell) { td._auto = td._found.length; td._ex = td._exList.length; if (td._foundEl) td._foundEl.textContent = (td._fromMemo && td._found.length ? "📝 " : "") + aLabel(td).map(t => `✔ ${t}`).join("  "); if (td._exEl) td._exEl.textContent = td._exList.map(w => `✔ ${famName(w)}`).join("  "); td._count = td._auto + n + (td._memAuto || []).length; checkT(td, td._count); return; }
+    if (td._autoCell) { td._auto = td._found.length; td._ex = td._exList.length; if (td._foundEl) td._foundEl.textContent = (td._fromMemo && td._found.length ? "📝 " : "") + aLabel(td).map(t => `✔ ${t}`).join("\n"); if (td._exEl) td._exEl.textContent = td._exList.map(w => `✔ ${famName(w)}`).join("\n"); td._count = td._auto + n + (td._memAuto || []).length; checkT(td, td._count); return; }
     const line = l => td._or ? OR_LINE : l;
     if (n) { if (td._fam) td.style.setProperty("background", "transparent", "important"); else td.style.removeProperty("background"); td.style.removeProperty("outline"); td.title = all.join(", "); }
     else { if (td._fam) { td.style.setProperty("background", "transparent", "important"); td.style.removeProperty("outline"); } else { td.style.removeProperty("background"); td.style.removeProperty("outline"); } td.title = ""; }
