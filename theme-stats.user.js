@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.18.0
+// @version      2.19.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 업데이트 알림)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -101,7 +101,7 @@ const run = () => {
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
   const popMin = mkHeadBtn("", "최소화 (📊 버튼으로)");
-  const SCRIPT_VER = "2.18.0";
+  const SCRIPT_VER = "2.19.0";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
@@ -167,6 +167,7 @@ const run = () => {
       ["형제 테마 입력하기", "칸 클릭 → '#가동' 입력"],
       ["기념컷 입력하기", "칸 클릭 → '별채(기념컷)' 입력"],
       ["주니어 테마", "일반 테마처럼 체크 · 1점 (아기자기 0.5점)"],
+      ["기로연", "돌상(…) 2점 · 단독 1점 · 가족 1.5점 (괄호 밖)"],
       ["쌍둥이 각각 테마", "(쌍) 칸에서 '각 해품달' → 2번 체크"],
       ["하나만 지우기", "칸 클릭 → '-가동' 입력"],
       ["모두 지우기", "@clear"],
@@ -517,7 +518,8 @@ const run = () => {
   const EACH_RE = /(^|[^가-힣])(각\s*각|둘\s*다|각\s*자|각)(\s*[:：]?\s*)/g;
   const themeKeys = () => themeKeys.v || (themeKeys.v = [...Object.keys(lookup), ...Object.keys(jLookup)].sort((x, y) => y.length - x.length));
   const findEach = src => { const out = []; let m; EACH_RE.lastIndex = 0; while ((m = EACH_RE.exec(src))) { const rest = ns(src.slice(m.index + m[0].length)); const k = themeKeys().find(w => rest.startsWith(w)); if (k) { const t = lookup[k] || jLookup[k]; const loose = /\s/.test(m[2]) || /[:：]/.test(m[3]); if (!loose || JR[t]) out.push([t, ns(m[2])]); } } return out; };
-  const aLabel = td => eachFold(td._found || [], aLabelBase(td), td._each);
+  const giroMap = (ts, labels, gl) => { if (!gl) return labels; let k = 0; return labels.map((lb, i) => ts[i] !== "기로연" ? lb : k < gl.length ? gl[k++] : lb); };
+  const aLabel = td => eachFold(td._found || [], giroMap(td._found || [], aLabelBase(td), td._giroLab), td._each).filter(x => x !== null);
   const aLabelBase = td => { const hl = [...(td._hash || [])]; return (td._found || []).map(t => { if ((td._memAuto || []).includes(t)) return `${t}(기념컷)`; const i = hl.indexOf(t); if (i >= 0) { hl.splice(i, 1); return `${t}(형제)`; } return t; }); };
   const isEmptyCell = v => { const toks = v.split(/[\s,，\/&+·()\[\]♥❤~\-]+/).filter(Boolean).filter(w => !/^[\d.:]+$/.test(w)); if (!toks.length) return true; return toks.length === 2 && toks.every(w => /^[가-힣]{2,4}$/.test(w)); };
   const blue = [], fixCells = [];
@@ -561,7 +563,7 @@ const run = () => {
     if (td._fam) td.style.setProperty("outline-offset", "-2px", "important");
     if (td._tExp) tCells.push(td);
     const isOr = OR.test(vis); const isHash = vis.includes("#");
-    td._hash = vis.split("#").slice(1).map(p => { const rest = ns(p).replace(/^@+/, ""); const hit = pairs.find(([w]) => rest.startsWith(ns(w))); return hit ? hit[1] : null; }).filter(t => t && !MEM.includes(t));
+    td._hash = vis.split("#").slice(1).map(p => { const rest = ns(p).replace(/^@+/, ""); const hit = pairs.find(([w]) => rest.startsWith(ns(w))); return hit ? hit[1] : null; }).filter(t => t && !MEM.includes(t) && t !== "기로연"); // 기로연(형제)는 없음
     td._jr = /주니어/.test(td._hid);
     let r = scan(vis, td._jr);
     if (!r.found.length) {
@@ -596,7 +598,22 @@ const run = () => {
       r.ex = r.ex.filter((w, i, arr) => arr.indexOf(w) === i);
       td._each.forEach(t => { const c = r.found.filter(x => x === t).length; if (c < 2) r.found.splice(r.found.indexOf(t) + 1, 0, t); }); }
     // '기로연가족'은 1.5점 (기본 1점 + 0.5)
-    td._bonus = r.found.includes("기로연") && /기로연가족/.test(ns(vis) + ns(td._fromMemo || "")) ? 0.5 : 0;
+    // 기로연 규칙 (괄호 밖 기준)
+    //  기로연돌상(…) → 2테마 2점 '기로연돌상3개' / 단독 → 1테마 1점 '기로연단독' / 가족 → 1테마 1.5점 '기로연가족'
+    td._bonus = 0; td._giroLab = null;
+    if (r.found.includes("기로연")) {
+      const src = vis + "\n" + (td._fromMemo || "");
+      const out = src.replace(/[(（][^)）]*[)）]/g, " ").replace(/계약가족|대가족|주니어성장/g, " ");
+      const lab = [];
+      if (/기로연\s*돌상/.test(src)) lab.push("기로연돌상3개", null);
+      if (/단독/.test(out)) lab.push("기로연단독");
+      if (/가족/.test(out)) { lab.push("기로연가족"); td._bonus = 0.5; }
+      if (!lab.length) lab.push("기로연");
+      const at = r.found.indexOf("기로연");
+      r.found = r.found.filter(t => t !== "기로연");
+      r.found.splice(at, 0, ...lab.map(() => "기로연"));
+      td._giroLab = lab;
+    }
     td._memAuto = /기념컷/.test(ns(vis)) ? MEM.filter(t => r.found.includes(t)) : [];
     td._exList = r.ex; td._ex = r.ex.length; r.ex.forEach(w => exCount(w, 1));
     if (td._ex) { td._exEl = exTag(r.ex); td.appendChild(td._exEl); }
@@ -604,7 +621,7 @@ const run = () => {
     if (found) {
       found.forEach(t => res[t]++);
       if (td._fam) { td.style.setProperty("background", "transparent", "important"); }
-      if (found.length) { td._foundEl = checkTag(aLabel({_found: found, _memAuto: td._memAuto, _hash: td._hash, _each: td._each})); if (td._fromMemo) { td._foundEl.textContent = "📝 " + td._foundEl.textContent; td._foundEl.title = `메모에서 찾음: 촬영내용:${td._fromMemo}`; } td.appendChild(td._foundEl); }
+      if (found.length) { td._foundEl = checkTag(aLabel({_found: found, _memAuto: td._memAuto, _hash: td._hash, _each: td._each, _giroLab: td._giroLab})); if (td._fromMemo) { td._foundEl.textContent = "📝 " + td._foundEl.textContent; td._foundEl.title = `메모에서 찾음: 촬영내용:${td._fromMemo}`; } td.appendChild(td._foundEl); }
       td._gen = found.length; td._found = found; td._count = found.length + td._memAuto.length; checkT(td, td._count);
       td._autoCell = true; td._auto = found.length; td._themes = []; td._famIn = []; td.style.cursor = "pointer"; fixCells.push(td);
       if (isOr) markOr(td); if (isHash) markHash(td); return;
@@ -621,13 +638,14 @@ const run = () => {
     if (td._headEl) td._headEl.remove();
     if (cols.some(k => k.target === td)) return;
     const lines = td._lines || [];
-    const txt = lines.find(l => HEAD_RE.test(ns(l))) || lines[2];
+    const txt = lines.find(l => HEAD_RE.test(ns(l))) || lines.find(l => /^기로연/.test(ns(l))) || lines[2];
     if (!txt) return;
     const k = ns(txt) + " " + td._hid;
     const t0 = ns(txt);
     const color = /대가족|리마인드/.test(k) ? "#e04848"     // 빨강
       : /주니어성장\(?가족\)?/.test(k) ? "#2e8b4f"         // 초록
       : /주니어/.test(k) ? "#6b4226"                       // 진갈색
+      : /기로연/.test(t0) ? "#7cc242"                       // 연두색
       : /200일|몬나니/.test(t0) ? "#a98bd6"                // 연보라
       : /계약가족/.test(k) ? "#2b9fd8"                     // 하늘색
       : /돌/.test(t0) ? "#5b2a91"                          // 진보라
@@ -717,7 +735,7 @@ const run = () => {
       (td._exList || []).forEach(w => { exCount(w, -1); msg.push(`↩️ ${famName(w)} 체크 해제`); });
       if (td._found) td._found = []; td._memAuto = []; td._hash = []; td._exList = [];
       td._themes.forEach(t => { res[t]--; msg.push(`↩️ ${t} -1 → 지금 ${res[t]}회`); });
-      td._themes = []; td._hashIn = []; td._memIn = []; td._each = []; td._eachIn = []; td._bonus = 0; td._bonusIn = 0;
+      td._themes = []; td._hashIn = []; td._memIn = []; td._each = []; td._eachIn = []; td._giroLab = null; td._bonus = 0; td._bonusIn = 0;
       td._famIn.forEach(w => { exCount(w, -1); msg.push(`↩️ ${famName(w)} 체크 해제`); }); td._famIn = [];
       if (td._ovr != null) { td._ovr = null; msg.push("↩️ 직접 지정한 점수 해제"); }
     } else {
@@ -761,8 +779,8 @@ const run = () => {
         } else {
           td._themes.push(t);
           if (key === "기로연가족") td._bonusIn = (td._bonusIn || 0) + 0.5;
-          if (mem) td._memIn.push(t); else if (hash && !MEM.includes(t)) td._hashIn.push(t);
-          res[t]++; msg.push(`✅ ${t}${mem ? "(기념컷)" : hash && !MEM.includes(t) ? "(형제)" : ""} +1 → 지금 ${res[t]}회`);
+          if (mem) td._memIn.push(t); else if (hash && !MEM.includes(t) && t !== "기로연") td._hashIn.push(t);
+          res[t]++; msg.push(`✅ ${t}${mem ? "(기념컷)" : hash && !MEM.includes(t) && t !== "기로연" ? "(형제)" : ""} +1 → 지금 ${res[t]}회`);
         }
       });
     }
