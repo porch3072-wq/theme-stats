@@ -167,7 +167,7 @@ const run = () => {
       ["형제 테마 입력하기", "칸 클릭 → '#가동' 입력"],
       ["기념컷 입력하기", "칸 클릭 → '별채(기념컷)' 입력"],
       ["주니어 테마", "일반 테마처럼 체크 · 1점 (아기자기 0.5점)"],
-      ["기로연", "돌상(…기념컷) 2점 · 돌상(단독,돌잡이) 1점 · 단독 1점 · 가족 1.5점 (괄호 밖)"],
+      ["기로연", "돌상(…기념컷) 2점 · 돌상(단독,돌잡이) 1점 · 단독 1점 · 가족·형제 1.5점 (괄호 밖)"],
       ["쌍둥이 각각 테마", "(쌍) 칸에서 '각 해품달' → 2번 체크"],
       ["하나만 지우기", "칸 클릭 → '-가동' 입력"],
       ["모두 지우기", "@clear"],
@@ -619,7 +619,8 @@ const run = () => {
       if (dol) { if (dol[1].some(w => /기념컷|소가족/.test(w))) lab.push("기로연돌상3개", null); else lab.push("기로연돌상2개"); }
       else if (/기로연\s*돌상/.test(src)) lab.push("기로연돌상3개", null);
       if (/단독/.test(out)) lab.push("기로연단독");
-      if (/가족/.test(out)) { lab.push("기로연가족"); td._bonus = 0.5; }
+      if (/가족/.test(out)) { lab.push("기로연가족"); td._bonus += 0.5; }
+      if (/기로연형제/.test(ns(src))) { lab.push("기로연형제"); td._bonus += 0.5; } // 기로연형제 1테마 1.5점
       if (!lab.length) lab.push("기로연");
       const at = r.found.includes("기로연") ? r.found.indexOf("기로연") : r.found.length;
       r.found = r.found.filter(t => t !== "기로연");
