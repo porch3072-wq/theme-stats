@@ -553,6 +553,7 @@ const run = () => {
     const first = q ? q[1].split(/<br\s*\/?>|\n/i).map(x => x.trim()).find(Boolean) : "";
     return first || "";
   };
+  const HEAD_RE = /^(두돌|돌)\s*-?\s*\d*\s*T|계약가족|대가족|리마인드|주니어|200일|몬나니/;
   document.querySelectorAll("td").forEach(td => {
     if (td.querySelector("td") || !inside(td.getBoundingClientRect())) return;
     if (waitRows.some(r => r.contains(td))) return; // 맨 아래 '촬영 대기자' 줄은 체크·점수·통계 제외
@@ -601,7 +602,10 @@ const run = () => {
     // 기로연 규칙 (괄호 밖 기준)
     //  기로연돌상(…) → 2테마 2점 '기로연돌상3개' / 단독 → 1테마 1점 '기로연단독' / 가족 → 1테마 1.5점 '기로연가족'
     td._bonus = 0; td._giroLab = null;
-    if (r.found.includes("기로연")) {
+    // 맨 위 헤드라인(연두색)에 '기로연'이 있는 칸 = 기로연 칸 → 기로연 조건 적용 ('기로연' 없이 '돌상(…)'만 있어도 인정)
+    const hl0 = td._lines.find(l => HEAD_RE.test(ns(l))) || td._lines.find(l => /^기로연/.test(ns(l))) || td._lines[2] || "";
+    td._giroCell = /기로연/.test(ns(hl0));
+    if (r.found.includes("기로연") || td._giroCell) {
       // 기로연은 메모에서: ★/◆ 뒤에 테마가 적힌 줄을 우선, 없으면 메모 위에서 5줄 (줄바꿈은 이어 붙임)
       const ml = memoLines(td);
       const star = ml.map(l => { const i = l.search(/[★◆]/); return i >= 0 ? l.slice(i + 1) : null; }).find(x => x && scan(x, td._jr).found.length);
@@ -611,13 +615,13 @@ const run = () => {
       // 돌상 괄호: (돌상,돌잡이,기념컷) (단독,돌잡이,가족기념컷) (돌상+돌잡이+가족기념컷) (돌상,돌잡이,소가족) 등 섞여도 인정
       const GIRO_IN = /^(돌상|단독|돌잡이|기념컷|가족기념컷|소가족|가족)$/;
       //  괄호 안에 기념컷/가족기념컷/소가족이 없으면 (단독,돌잡이) → '기로연돌상2개' 1테마 1점
-      const dol = [...src.matchAll(/기로연\s*(돌상)?\s*[(（]([^)）]*)[)）]/g)].map(m => [m[1], m[2].split(/[,，+\/·&\s]+/).filter(Boolean)]).find(([d, tk]) => (d || tk.length >= 2) && tk.length && tk.every(w => GIRO_IN.test(w)));
+      const dol = [...src.matchAll(td._giroCell ? /(돌상)?\s*[(（]([^)）]*)[)）]/g : /기로연\s*(돌상)?\s*[(（]([^)）]*)[)）]/g)].map(m => [m[1], m[2].split(/[,，+\/·&\s]+/).filter(Boolean)]).find(([d, tk]) => (d || tk.length >= 2) && tk.length && tk.every(w => GIRO_IN.test(w)));
       if (dol) { if (dol[1].some(w => /기념컷|소가족/.test(w))) lab.push("기로연돌상3개", null); else lab.push("기로연돌상2개"); }
       else if (/기로연\s*돌상/.test(src)) lab.push("기로연돌상3개", null);
       if (/단독/.test(out)) lab.push("기로연단독");
       if (/가족/.test(out)) { lab.push("기로연가족"); td._bonus = 0.5; }
       if (!lab.length) lab.push("기로연");
-      const at = r.found.indexOf("기로연");
+      const at = r.found.includes("기로연") ? r.found.indexOf("기로연") : r.found.length;
       r.found = r.found.filter(t => t !== "기로연");
       r.found.splice(at, 0, ...lab.map(() => "기로연"));
       td._giroLab = lab;
@@ -641,7 +645,6 @@ const run = () => {
     if (isOr) markOr(td); if (isHash) markHash(td);
   });
   // 각 칸 헤드라인 (돌-2T, 계약가족(30) 등): 키워드 줄 우선, 없으면 3번째 줄
-  const HEAD_RE = /^(두돌|돌)\s*-?\s*\d*\s*T|계약가족|대가족|리마인드|주니어|200일|몬나니/;
   headCells.forEach(td => {
     if (td._headEl) td._headEl.remove();
     if (cols.some(k => k.target === td)) return;
