@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.21.0
+// @version      2.22.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 업데이트 알림)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -101,7 +101,7 @@ const run = () => {
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
   const popMin = mkHeadBtn("", "최소화 (📊 버튼으로)");
-  const SCRIPT_VER = "2.21.0";
+  const SCRIPT_VER = "2.22.0";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
@@ -507,11 +507,11 @@ const run = () => {
   const OR = /(^|[^a-z])or([^a-z]|$)/i;
   const OR_LINE = "2.5px dashed #e53935";
   const orCells = [];
-  const markOr = td => { td._or = true; const tag = document.createElement("div"); tag.textContent = "⚠ OR"; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e53935;background:#fdecef;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); orCells.push(td._raw); };
+  const markOr = td => { td._or = true; const tag = document.createElement("div"); td._orEl = tag; tag.textContent = "⚠ OR"; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e53935;background:#fdecef;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); orCells.push(td._raw); };
   const hashCells = [];
   const markHash = td => { const tag = document.createElement("div"); tag.textContent = "⚠ #"; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e53935;background:#fdecef;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); td._hashEl = tag; hashCells.push(td._raw); };
   // 녹색 체크에 (형제)가 있으면 ⚠ # 경고 숨김
-  const updHash = td => { if (td._hashEl) td._hashEl.style.display = /\(형제\)/.test([td._foundEl, td._tag, td._exEl].map(e => e ? e.textContent : "").join(" ")) ? "none" : "inline-block"; };
+  const updHash = td => { if (td._hashEl) td._hashEl.style.display = (td._hashOn = !/\(형제\)/.test([td._foundEl, td._tag, td._exEl].map(e => e ? e.textContent : "").join(" "))) ? "inline-block" : "none"; };
   // 쌍둥이 '각각' 테마: 2번 센 테마를 '각각해품달'처럼 한 번만 표시
   const eachFold = (ts, labels, each) => { const left = [...(each || [])], skip = {}, out = []; ts.forEach((t, i) => { if (skip[t] > 0) { skip[t]--; return; } const k = left.indexOf(t); if (k >= 0) { left.splice(k, 1); skip[t] = (skip[t] || 0) + 1; out.push(`각각${labels[i]}`); } else out.push(labels[i]); }); return out; };
   // 각각/둘다/각자/각 (+ 주니어는 '각 각', '각자:위시'처럼 띄어쓰기·콜론도 허용)
@@ -671,15 +671,48 @@ const run = () => {
   const genPt = td => { const left = [...(td._hash || [])]; const ml = [...(td._memAuto || []), ...(td._memIn || [])]; return [...(td._found || []), ...(td._themes || [])].reduce((s, t) => { const mi = ml.indexOf(t); if (mi >= 0) { ml.splice(mi, 1); return s + 2; } if (MEM.includes(t)) return s + 1; if (JR_PT[t] != null) return s + JR_PT[t]; const i = left.indexOf(t); if (i >= 0) { left.splice(i, 1); return s + 1.5; } return s + 1; }, 0) + 0.5 * (td._hashIn || []).length + (td._bonus || 0) + (td._bonusIn || 0); };
   const scoreOf = td => td._ovr != null ? td._ovr : genPt(td) + [...(td._exList || []), ...(td._famIn || [])].reduce((t, w) => t + famPt(w), 0);
   const r1 = v => Math.round(v * 10) / 10;
-  const updateScores = () => cols.forEach(k => {
+  // 결과 카드: 칸 아래 흰 카드에 테마 수·점수·테마 목록·경고를 모아서 표시 (원래 글씨들은 숨김)
+  const layoutCard = td => {
+    const srcEls = [td._foundEl, td._exEl, td._tag];
+    const memo = !!(td._foundEl && /📝/.test(td._foundEl.textContent));
+    const items = srcEls.flatMap(e => e ? e.textContent.split("✔").map(x => x.replace("📝", "").trim()).filter(Boolean) : []);
+    const warns = [];
+    if (td._tTag) warns.push(td._tTag.textContent.replace("⚠", "").trim());
+    if (td._orEl) warns.push("OR");
+    if (td._hashEl && td._hashOn) warns.push("# 확인");
+    [...srcEls, td._tTag, td._orEl, td._hashEl, td._sTag].forEach(e => { if (e) e.style.setProperty("display", "none", "important"); });
+    const v = r1(scoreOf(td));
+    if (td._card) { td._card.remove(); td._card = null; }
+    if (td._badge) { td._badge.remove(); td._badge = null; }
+    if (warns.length) {
+      const b = document.createElement("span");
+      b.textContent = `⚠ ${warns.length}`; b.title = warns.join(" / ");
+      b.style.cssText = "position:absolute;top:2px;right:3px;z-index:4;font-size:10.5px;line-height:1.4;font-weight:700;color:#fff;background:#e8833a;border-radius:8px;padding:0 5px;pointer-events:none;writing-mode:horizontal-tb";
+      if (getComputedStyle(td).position === "static") td.style.position = "relative";
+      td.appendChild(b); td._badge = b;
+    }
+    if (!items.length && !warns.length && !v) return;
+    const c = document.createElement("div");
+    c.style.cssText = "margin-top:4px;background:rgba(255,255,255,.88);border:1px solid #dde5ee;border-left:3px solid #5aa874;border-radius:5px;padding:2px 5px 3px;text-align:left;writing-mode:horizontal-tb;font-weight:normal;line-height:1.35";
+    const hd = document.createElement("div");
+    hd.style.cssText = "display:flex;justify-content:space-between;gap:4px;font-size:10.5px;color:#7a8796;margin-bottom:1px";
+    const l = document.createElement("span"); l.textContent = `${memo ? "📝 " : ""}테마 ${td._count || items.length}`; if (memo) l.title = `메모에서 찾음: ${td._fromMemo || ""}`;
+    const r = document.createElement("b"); r.className = "theme-score-tag"; r.textContent = v ? `${v}점${td._ovr != null ? " ✎" : ""}` : ""; r.style.color = "#2b4c7e";
+    hd.append(l, r); c.appendChild(hd);
+    items.forEach(x => { const d = document.createElement("div"); d.textContent = `• ${x}`; d.style.cssText = "font-size:11.5px;color:#245c39;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"; d.title = x; c.appendChild(d); });
+    if (warns.length) { const w = document.createElement("div"); w.textContent = warns.join(" / "); w.style.cssText = "font-size:10.5px;color:#c0532b;margin-top:1px"; c.appendChild(w); }
+    td.appendChild(c); td._card = c;
+  };
+  const updateScores = () => { updateScores0(); headCells.forEach(layoutCard); };
+  const updateScores0 = () => cols.forEach(k => {
     k.cells.forEach(td => { const v = r1(scoreOf(td)); if (!v) { if (td._sTag) { td._sTag.remove(); td._sTag = null; } return; } if (!td._sTag) { td._sTag = document.createElement("div"); td._sTag.className = "theme-score-tag"; td._sTag.style.cssText = "font-size:13px;line-height:1.2;font-weight:bold;color:#0d3c8c;white-space:nowrap;writing-mode:horizontal-tb;margin-top:2px"; td.appendChild(td._sTag); } td._sTag.textContent = td._ovr != null ? `${v}점 ✎` : `${v}점`; });
     if (!k.target) return;
     const s = r1(k.cells.reduce((t, td) => t + scoreOf(td), 0));
     if (!k.tag) { k.tag = document.createElement("div"); k.tag.className = "theme-score-tag"; k.tag.style.cssText = "display:block;width:fit-content;clear:both;font-size:12px;line-height:1.3;font-weight:bold;color:#6a1b9a;background:#f3e5f5;border:1px solid #ce93d8;border-radius:3px;padding:0 4px;margin-top:1px;white-space:nowrap;writing-mode:horizontal-tb;word-break:keep-all"; k.target.appendChild(k.tag); }
     k.tag.textContent = `합계 ${s}점`;
   });
-  updateScores();
   headCells.forEach(updHash);
+  updateScores();
   const hLabel = td => eachFold(td._themes, hLabelBase(td), td._eachIn);
   const hLabelBase = td => { const hl = [...(td._hashIn || [])]; const ml = [...(td._memIn || [])]; return td._themes.map(t => { const mi = ml.indexOf(t); if (mi >= 0) { ml.splice(mi, 1); return `${t}(기념컷)`; } const h = hl.indexOf(t); if (h >= 0) { hl.splice(h, 1); return `${t}(형제)`; } return t; }); };
   const refresh = td => { refresh0(td); updHash(td); };
