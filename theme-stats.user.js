@@ -602,7 +602,10 @@ const run = () => {
     //  기로연돌상(…) → 2테마 2점 '기로연돌상3개' / 단독 → 1테마 1점 '기로연단독' / 가족 → 1테마 1.5점 '기로연가족'
     td._bonus = 0; td._giroLab = null;
     if (r.found.includes("기로연")) {
-      const src = vis + "\n" + (td._fromMemo || "");
+      // 기로연은 메모에서: ★/◆ 뒤에 테마가 적힌 줄을 우선, 없으면 메모 위에서 5줄 (줄바꿈은 이어 붙임)
+      const ml = memoLines(td);
+      const star = ml.map(l => { const i = l.search(/[★◆]/); return i >= 0 ? l.slice(i + 1) : null; }).find(x => x && scan(x, td._jr).found.length);
+      const src = vis + "\n" + (star != null ? star : ml.slice(0, 5).join("")) + "\n" + (td._fromMemo || "");
       const out = src.replace(/[(（][^)）]*[)）]/g, " ").replace(/계약가족|대가족|주니어성장/g, " ");
       const lab = [];
       // 돌상 괄호: (돌상,돌잡이,기념컷) (단독,돌잡이,가족기념컷) (돌상+돌잡이+가족기념컷) (돌상,돌잡이,소가족) 등 섞여도 인정
