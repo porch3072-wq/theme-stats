@@ -507,7 +507,7 @@ const run = () => {
   const OR = /(^|[^a-z])or([^a-z]|$)/i;
   const OR_LINE = "2.5px dashed #e53935";
   const orCells = [];
-  const markOr = td => { td._or = true; td.style.setProperty("outline", OR_LINE, "important"); const tag = document.createElement("div"); tag.textContent = "⚠ OR"; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e53935;background:#fdecef;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); orCells.push(td._raw); };
+  const markOr = td => { td._or = true; const tag = document.createElement("div"); tag.textContent = "⚠ OR"; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e53935;background:#fdecef;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); orCells.push(td._raw); };
   const hashCells = [];
   const markHash = td => { const tag = document.createElement("div"); tag.textContent = "⚠ #"; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e53935;background:#fdecef;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); td._hashEl = tag; hashCells.push(td._raw); };
   // 녹색 체크에 (형제)가 있으면 ⚠ # 경고 숨김
@@ -605,7 +605,10 @@ const run = () => {
       const src = vis + "\n" + (td._fromMemo || "");
       const out = src.replace(/[(（][^)）]*[)）]/g, " ").replace(/계약가족|대가족|주니어성장/g, " ");
       const lab = [];
-      if (/기로연\s*돌상/.test(src)) lab.push("기로연돌상3개", null);
+      // 돌상 괄호: (돌상,돌잡이,기념컷) (단독,돌잡이,가족기념컷) (돌상+돌잡이+가족기념컷) (돌상,돌잡이,소가족) 등 섞여도 인정
+      const GIRO_IN = /^(돌상|단독|돌잡이|기념컷|가족기념컷|소가족|가족)$/;
+      const dolParen = [...src.matchAll(/기로연\s*(?:돌상)?\s*[(（]([^)）]*)[)）]/g)].some(m => { const tk = m[1].split(/[,，+\/·&\s]+/).filter(Boolean); return tk.length >= 2 && tk.every(w => GIRO_IN.test(w)); });
+      if (/기로연\s*돌상/.test(src) || dolParen) lab.push("기로연돌상3개", null);
       if (/단독/.test(out)) lab.push("기로연단독");
       if (/가족/.test(out)) { lab.push("기로연가족"); td._bonus = 0.5; }
       if (!lab.length) lab.push("기로연");
@@ -678,8 +681,8 @@ const run = () => {
     const n = td._themes.length + td._famIn.length + (td._memIn || []).length;
     if (td._autoCell) { td._auto = td._found.length; td._ex = td._exList.length; if (td._foundEl) td._foundEl.textContent = (td._fromMemo && td._found.length ? "📝 " : "") + aLabel(td).map(t => `✔ ${t}`).join("  "); if (td._exEl) td._exEl.textContent = td._exList.map(w => `✔ ${famName(w)}`).join("  "); td._count = td._auto + n + (td._memAuto || []).length; checkT(td, td._count); return; }
     const line = l => td._or ? OR_LINE : l;
-    if (n) { if (td._fam) td.style.setProperty("background", "transparent", "important"); else td.style.removeProperty("background"); if (td._or) td.style.setProperty("outline", OR_LINE, "important"); else td.style.removeProperty("outline"); td.title = all.join(", "); }
-    else { if (td._fam) { td.style.setProperty("background", "transparent", "important"); if (td._or) td.style.setProperty("outline", OR_LINE, "important"); else td.style.removeProperty("outline"); } else { td.style.removeProperty("background"); if (td._or) td.style.setProperty("outline", OR_LINE, "important"); else td.style.removeProperty("outline"); } td.title = ""; }
+    if (n) { if (td._fam) td.style.setProperty("background", "transparent", "important"); else td.style.removeProperty("background"); td.style.removeProperty("outline"); td.title = all.join(", "); }
+    else { if (td._fam) { td.style.setProperty("background", "transparent", "important"); td.style.removeProperty("outline"); } else { td.style.removeProperty("background"); td.style.removeProperty("outline"); } td.title = ""; }
     td._count = n; checkT(td, n);
   };
   const done = x => x._themes.length || x._famIn.length;
