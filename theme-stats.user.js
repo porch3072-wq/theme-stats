@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.17.0
+// @version      2.18.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 업데이트 알림)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -101,7 +101,7 @@ const run = () => {
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
   const popMin = mkHeadBtn("", "최소화 (📊 버튼으로)");
-  const SCRIPT_VER = "2.17.0";
+  const SCRIPT_VER = "2.18.0";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
@@ -137,7 +137,7 @@ const run = () => {
   const popHint = document.createElement("div");
   // 테마 검색: 이름을 입력하면 통계표에서 그 테마를 누른 것과 같음
   const popSearch = document.createElement("input");
-  popSearch.type = "search"; popSearch.placeholder = "🔍 테마 검색 (엔터)";
+  popSearch.type = "search"; popSearch.placeholder = "🔍 테마 검색";
   const popTabs = document.createElement("div"); // 일반/가족/주니어 책갈피 탭 (아래 목록과 이어짐)
   popHint.textContent = "이름 클릭: 해당 칸 주황 표시 · ⠿ 끌기: 순서 변경";
   // 점수 표시 온/오프 스위치 ('촬마')
@@ -178,7 +178,7 @@ const run = () => {
       ["순서 되돌리기", "'횟수순' 클릭"],
       ["창 밖으로 빼기", "⧉ 클릭 (되돌리기 ⇲)"],
       ["크기 바꾸기", "모서리 잡고 끌기"],
-      ["테마 찾기", "검색칸에 이름 입력 → 엔터"],
+      ["테마 찾기", "검색칸에 이름 입력 (바로 표시)"],
       ["색 바꾸기", "위쪽 ● 클릭"],
       ["점수 숨기기", "'촬마' 스위치 끄기"]]],
     ["경고 표시", [
@@ -477,13 +477,16 @@ const run = () => {
   };
   const doSearch = (quiet) => {
     const t = findTheme(popSearch.value);
-    if (!t) { if (!quiet && popSearch.value.trim()) toast(`'${popSearch.value.trim()}' 테마를 못 찾았어요`, false); return; }
+    if (!t) { if (!quiet && popSearch.value.trim()) toast(`'${popSearch.value.trim()}' 테마를 못 찾았어요`, false); else if (quiet && selTheme) { selTheme = null; clearHl(); renderPop(); } return; }
+    if (quiet && t === selTheme) return;
     selTheme = t;
     const gi = GROUPS.findIndex(([, n]) => n.includes(t)); if (gi >= 0 && gi !== grpTab) { grpTab = gi; store.set("themeStatGroup", gi); }
     const cnt = applyHl(true); renderPop();
     const row = [...popBody.children].find(r => r._t === t); if (row) row.scrollIntoView({block: "center"});
-    toast(cnt ? `🟧 ${t} 들어간 칸 ${cnt}개 표시` : `${t} 들어간 칸이 없어요`, !!cnt);
+    if (!quiet) toast(cnt ? `🟧 ${t} 들어간 칸 ${cnt}개 표시` : `${t} 들어간 칸이 없어요`, !!cnt);
   };
+  // 글자를 쓰는 대로 바로 검색 (엔터는 결과 알림까지)
+  popSearch.addEventListener("input", () => { if (!popSearch.value.trim()) { selTheme = null; clearHl(); renderPop(); return; } doSearch(true); });
   popSearch.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") doSearch(false); if (e.key === "Escape") { popSearch.value = ""; selTheme = null; clearHl(); renderPop(); } });
   popSearch.addEventListener("search", () => { if (!popSearch.value) { selTheme = null; clearHl(); renderPop(); } });
   popSearch.addEventListener("mousedown", e => e.stopPropagation());
@@ -510,9 +513,10 @@ const run = () => {
   const updHash = td => { if (td._hashEl) td._hashEl.style.display = /\(형제\)/.test([td._foundEl, td._tag, td._exEl].map(e => e ? e.textContent : "").join(" ")) ? "none" : "inline-block"; };
   // 쌍둥이 '각각' 테마: 2번 센 테마를 '각각해품달'처럼 한 번만 표시
   const eachFold = (ts, labels, each) => { const left = [...(each || [])], skip = {}, out = []; ts.forEach((t, i) => { if (skip[t] > 0) { skip[t]--; return; } const k = left.indexOf(t); if (k >= 0) { left.splice(k, 1); skip[t] = (skip[t] || 0) + 1; out.push(`각각${labels[i]}`); } else out.push(labels[i]); }); return out; };
-  const EACH_RE = /(^|[^가-힣])(각각|둘다|각자|각)\s*/g;
+  // 각각/둘다/각자/각 (+ 주니어는 '각 각', '각자:위시'처럼 띄어쓰기·콜론도 허용)
+  const EACH_RE = /(^|[^가-힣])(각\s*각|둘\s*다|각\s*자|각)(\s*[:：]?\s*)/g;
   const themeKeys = () => themeKeys.v || (themeKeys.v = [...Object.keys(lookup), ...Object.keys(jLookup)].sort((x, y) => y.length - x.length));
-  const findEach = src => { const out = []; let m; EACH_RE.lastIndex = 0; while ((m = EACH_RE.exec(src))) { const rest = ns(src.slice(m.index + m[0].length)); const k = themeKeys().find(w => rest.startsWith(w)); if (k) out.push([lookup[k] || jLookup[k], m[2]]); } return out; };
+  const findEach = src => { const out = []; let m; EACH_RE.lastIndex = 0; while ((m = EACH_RE.exec(src))) { const rest = ns(src.slice(m.index + m[0].length)); const k = themeKeys().find(w => rest.startsWith(w)); if (k) { const t = lookup[k] || jLookup[k]; const loose = /\s/.test(m[2]) || /[:：]/.test(m[3]); if (!loose || JR[t]) out.push([t, ns(m[2])]); } } return out; };
   const aLabel = td => eachFold(td._found || [], aLabelBase(td), td._each);
   const aLabelBase = td => { const hl = [...(td._hash || [])]; return (td._found || []).map(t => { if ((td._memAuto || []).includes(t)) return `${t}(기념컷)`; const i = hl.indexOf(t); if (i >= 0) { hl.splice(i, 1); return `${t}(형제)`; } return t; }); };
   const isEmptyCell = v => { const toks = v.split(/[\s,，\/&+·()\[\]♥❤~\-]+/).filter(Boolean).filter(w => !/^[\d.:]+$/.test(w)); if (!toks.length) return true; return toks.length === 2 && toks.every(w => /^[가-힣]{2,4}$/.test(w)); };
