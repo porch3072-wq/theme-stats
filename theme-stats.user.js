@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.22.0
+// @version      2.23.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 업데이트 알림)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -101,7 +101,7 @@ const run = () => {
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
   const popMin = mkHeadBtn("", "최소화 (📊 버튼으로)");
-  const SCRIPT_VER = "2.22.0";
+  const SCRIPT_VER = "2.23.0";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
@@ -578,8 +578,8 @@ const run = () => {
       const add = mr ? mr.found.filter(t => !r.found.includes(t)).slice(0, td._tExp - r.found.length) : [];
       if (add.length) { r.found.push(...add); td._fromMemo = memo; fromMemo++; }
     }
-    // 주니어 칸: 메모 맨 아래쪽 줄부터 위로 올라가며 주니어 테마를 찾아 채움 (T 수만큼, T 없으면 찾은 줄 하나)
-    if (td._jr && (!td._tExp || r.found.length < td._tExp)) {
+    // 주니어 칸: 테마가 모자랄 때만 메모 맨 아래쪽 줄부터 위로 올라가며 주니어 테마를 채움 (T 없으면 칸에 테마가 하나도 없을 때만)
+    if (td._jr && (td._tExp ? r.found.length < td._tExp : !r.found.length)) {
       const lines = memoLines(td);
       for (let i = lines.length - 1; i >= 0; i--) {
         const add = scan(lines[i], true).found.filter(t => JR[t] && !r.found.includes(t));
@@ -607,9 +607,8 @@ const run = () => {
     td._giroCell = /기로연/.test(ns(hl0));
     if (r.found.includes("기로연") || td._giroCell) {
       // 기로연은 메모에서: ★/◆ 뒤에 테마가 적힌 줄을 우선, 없으면 메모 위에서 5줄 (줄바꿈은 이어 붙임)
-      const ml = memoLines(td);
-      const star = ml.map(l => { const i = l.search(/[★◆]/); return i >= 0 ? l.slice(i + 1) : null; }).find(x => x && scan(x, td._jr).found.length);
-      const src = vis + "\n" + (star != null ? star : ml.slice(0, 5).join("")) + "\n" + (td._fromMemo || "");
+      const giroParse = src => {
+      let bonus = 0;
       const out = src.replace(/[(（][^)）]*[)）]/g, " ").replace(/계약가족|대가족|주니어성장/g, " ");
       const lab = [];
       // 돌상 괄호: (돌상,돌잡이,기념컷) (단독,돌잡이,가족기념컷) (돌상+돌잡이+가족기념컷) (돌상,돌잡이,소가족) 등 섞여도 인정
@@ -619,9 +618,20 @@ const run = () => {
       if (dol) { if (dol[1].some(w => /기념컷|가족/.test(w))) lab.push("기로연돌상3개", null); else lab.push("기로연돌상2개"); }
       else if (/기로연\s*돌상/.test(src)) lab.push("기로연돌상3개", null);
       if (/단독/.test(out)) lab.push("기로연단독");
-      if (/가족/.test(out)) { lab.push("기로연가족"); td._bonus += 0.5; }
-      if (/기로연형제/.test(ns(src))) { lab.push("기로연형제"); td._bonus += 0.5; } // 기로연형제 1테마 1.5점
+      if (/가족/.test(out)) { lab.push("기로연가족"); bonus += 0.5; }
+      if (/기로연형제/.test(ns(src))) { lab.push("기로연형제"); bonus += 0.5; } // 기로연형제 1테마 1.5점
       if (!lab.length) lab.push("기로연");
+      return {lab, bonus};
+      };
+      // 먼저 칸 글씨로 판단 → T 수가 모자라면(또는 T 없이 그냥 '기로연'만 나오면) 그때만 메모를 읽음
+      const other = r.found.filter(t => t !== "기로연").length;
+      let g = giroParse(vis + "\n" + (td._fromMemo || ""));
+      if (td._tExp ? other + g.lab.length < td._tExp : g.lab.length === 1 && g.lab[0] === "기로연") {
+        const ml = memoLines(td);
+        const star = ml.map(l => { const i = l.search(/[★◆]/); return i >= 0 ? l.slice(i + 1) : null; }).find(x => x && scan(x, td._jr).found.length);
+        g = giroParse(vis + "\n" + (star != null ? star : ml.slice(0, 5).join("")) + "\n" + (td._fromMemo || ""));
+      }
+      const lab = g.lab; td._bonus += g.bonus;
       const at = r.found.includes("기로연") ? r.found.indexOf("기로연") : r.found.length;
       r.found = r.found.filter(t => t !== "기로연");
       r.found.splice(at, 0, ...lab.map(() => "기로연"));
