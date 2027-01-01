@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.23.0
+// @version      2.23.1
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 업데이트 알림)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -59,7 +59,9 @@ const run = () => {
   const famName = w => w === "몬나니" ? "몬나니" : (w === "둘이좋아" || w === "둘좋") ? `${w}(형제)` : `${w}(가족)`;
   // 한 글자 별칭(예: 달, 솜)은 다른 글자와 붙어 있으면 무시 ('달라고', '달력' 등 제외)
   const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const scan = (s, jr) => { const found = [], ex = []; for (const [w, t] of (jr ? allWJ : allW)) { if (w.length === 1) { s = s.replace(new RegExp(`(^|[^가-힣])${esc(w)}(?![가-힣])`, "g"), (all, pre) => { (t ? found : ex).push(t || w); return pre + "■"; }); continue; } const p = s.split(w); for (let i = 1; i < p.length; i++) (t ? found : ex).push(t || w); s = p.join("■"); } return {found, ex}; };
+  // '돌스'(러브스토리)와 글자만 겹치는 말은 테마로 세지 않음 (돌스케치, 돌스냅, 돌스튜디오)
+  const NOT_THEME = /돌스(?=케치|냅|튜디오)/g;
+  const scan = (s, jr) => { s = s.replace(NOT_THEME, "■"); const found = [], ex = []; for (const [w, t] of (jr ? allWJ : allW)) { if (w.length === 1) { s = s.replace(new RegExp(`(^|[^가-힣])${esc(w)}(?![가-힣])`, "g"), (all, pre) => { (t ? found : ex).push(t || w); return pre + "■"; }); continue; } const p = s.split(w); for (let i = 1; i < p.length; i++) (t ? found : ex).push(t || w); s = p.join("■"); } return {found, ex}; };
   const hidden = td => [td, ...td.querySelectorAll("*")].map(el => [...el.attributes].map(at => at.value).join(" ")).join(" ") + " " + td.textContent;
   const res = Object.fromEntries(Object.keys(themes).map(t => [t, 0]));
   // 통계표 그룹: 일반 → 가족 → 주니어
@@ -101,7 +103,7 @@ const run = () => {
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
   const popMin = mkHeadBtn("", "최소화 (📊 버튼으로)");
-  const SCRIPT_VER = "2.23.0";
+  const SCRIPT_VER = "2.23.1";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
