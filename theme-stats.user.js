@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.24.0
+// @version      2.25.0
 // @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
@@ -16,6 +16,9 @@
 
 (function () {
 'use strict';
+
+// 기로연 칸 자동 체크 (false: 테마·점수·경고 모두 안 함, 직접 입력만 / true: 기존 기로연 규칙 다시 사용)
+const GIRO_AUTO = false;
 
 const run = () => {
   const themes = {"가을동화":["가동"],"구름":[],"기로연":["기로연가족"],"달항아리":["달","그냥달"],"돌상별채":["별채","전통"],"돌상안채":[],"돌쇠":[],"동백이":[],"동백포차":["포차","동백"],"드리밍":[],"러브스토리":["벌룬","피싱","레인보우","코튼","엘리펀트","돌스","포니","피아노"],"레빗가든":["레빗","래빗","래빗가든"],"레이첼":[],"로켓":[],"루브르":[],"마리오":[],"뤼미에르 블랑슈":["르미에르","뤼미에르","블랑슈","뤼미"],"발레":[],"백달항아리":["백달"],"보름달":[],"봄날애":["봄날"],"블랑":[],"블러쉬 가든":["블러쉬"],"비밀의 화원":["화원"],"슈퍼스타":["슈스"],"아이스크림":["아크"],"애비뉴엘":["에비","에뉴","애비","애비뉴앨","애비뉴"],"왕의 품격":["왕품"],"청오름":[],"캔디팝":[],"코코 앤 테디":["코코","테디"],"코티지":[],"크리미 모닝":["크리미"],"타이니 그린하우스":["타이니"],"토마토 수프":["토마토"],"파티돌상":["파티"],"퓨어플라워":["퓨플"],"피치 코랄 블로썸":["피치"],"핑크블랑":["핑블"],"해를 품은 달":["해품달","해품"],"해피 바쓰":["바스","바쓰"],"행복상회":["행상"],"루즈 드 노엘":["루즈","노엘"],"솜사탕":["솜"],"은하수":["밀키웨이","밀키"],"레트로":[],"새싹유치원":["새싹"]};
@@ -146,7 +149,7 @@ const run = () => {
       ["형제 테마 입력하기", "칸 클릭 → '#가동' 입력"],
       ["기념컷 입력하기", "칸 클릭 → '별채(기념컷)' 입력"],
       ["주니어 테마", "일반 테마처럼 체크 · 1점 (아기자기 0.5점)"],
-      ["기로연", "돌상(…기념컷) 2점 · 돌상(단독,돌잡이) 1점 · 단독 1점 · 가족·형제 1.5점 (괄호 밖)"],
+      !GIRO_AUTO ? ["기로연 칸", "자동 체크 안 함 · 칸 클릭해서 직접 입력"] : ["기로연", "돌상(…기념컷) 2점 · 돌상(단독,돌잡이) 1점 · 단독 1점 · 가족·형제 1.5점 (괄호 밖)"],
       ["쌍둥이 각각 테마", "(쌍) 칸에서 '각 해품달' → 2번 체크"],
       ["하나만 지우기", "칸 클릭 → '-가동' 입력"],
       ["모두 지우기", "@clear"],
@@ -481,7 +484,7 @@ const run = () => {
   const checkTag = list => { const tag = document.createElement("div"); tag.textContent = list.map(t => `✔ ${t}`).join("\n"); tag.style.cssText = "font-size:12.5px;line-height:1.35;font-weight:bold;color:#4b8060;margin-top:2px;white-space:pre-line"; return tag; };
   const TRE = /(\d+)\s*T(?![a-z])/;
   const tCells = [];
-  const checkT = (td, n) => { const count = td._tExp && n < td._tExp ? n + Math.min(td._ex || 0, td._tExp - n) : n; if (td._tTag) { td._tTag.remove(); td._tTag = null; } td.style.boxShadow = ""; td._tBad = false; if (!td._tExp) return; if (count !== td._tExp) { td._tBad = true; const tag = document.createElement("div"); tag.textContent = `⚠ ${td._tExp}T인데 ${count}개`; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e65100;background:#fff3e0;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); td._tTag = tag; } };
+  const checkT = (td, n) => { const count = td._tExp && n < td._tExp ? n + Math.min(td._ex || 0, td._tExp - n) : n; if (td._tTag) { td._tTag.remove(); td._tTag = null; } td.style.boxShadow = ""; td._tBad = false; if (!td._tExp || (td._giroOff && !n)) return; if (count !== td._tExp) { td._tBad = true; const tag = document.createElement("div"); tag.textContent = `⚠ ${td._tExp}T인데 ${count}개`; tag.style.cssText = "display:inline-block;font-size:13px;font-weight:bold;color:#e65100;background:#fff3e0;border-radius:4px;padding:1px 5px;margin-top:2px"; td.appendChild(tag); td._tTag = tag; } };
   const tReport = () => { const bad = tCells.filter(td => td._tBad); console.log(`⚠ T 개수가 안 맞는 칸: ${bad.length}개`); if (bad.length) console.table(bad.map(td => ({"표시": `${td._tExp}T`, "체크된 개수": td._count, "내용": td._raw}))); };
   const OR = /(^|[^a-z])or([^a-z]|$)/i;
   const OR_LINE = "2.5px dashed #e53935";
@@ -545,6 +548,7 @@ const run = () => {
     const isOr = OR.test(vis); const isHash = vis.includes("#");
     td._hash = vis.split("#").slice(1).map(p => { const rest = ns(p).replace(/^@+/, ""); const hit = pairs.find(([w]) => rest.startsWith(ns(w))); return hit ? hit[1] : null; }).filter(t => t && !MEM.includes(t) && t !== "기로연"); // 기로연(형제)는 없음
     td._jr = /주니어/.test(td._hid);
+    const cnt0 = [fromHover, fromMemo];
     let r = scan(vis, td._jr);
     if (!r.found.length) {
       // 칸에 테마 이름이 없으면 → 메모(마우스 올리면 뜨는 내용)의 '촬영내용:' 줄에서 먼저 찾기
@@ -584,6 +588,15 @@ const run = () => {
     // 맨 위 헤드라인(연두색)에 '기로연'이 있는 칸 = 기로연 칸 → 기로연 조건 적용 ('기로연' 없이 '돌상(…)'만 있어도 인정)
     const hl0 = td._lines.find(l => HEAD_RE.test(ns(l))) || td._lines.find(l => /^기로연/.test(ns(l))) || td._lines[2] || "";
     td._giroCell = /기로연/.test(ns(hl0));
+    td._giroOff = !GIRO_AUTO && (r.found.includes("기로연") || td._giroCell);
+    if (td._giroOff) {
+      // 자동으로 찾은 것은 모두 버리고, 클릭해서 직접 입력하는 것만 반영
+      [fromHover, fromMemo] = cnt0;
+      td._fromMemo = ""; td._hash = []; td._each = []; td._memAuto = []; td._exList = []; td._ex = 0; td._count = 0;
+      if (td._fam) td.style.setProperty("background", "transparent", "important");
+      if (!(col && td === col.target)) mkExtra(td);
+      return;
+    }
     if (r.found.includes("기로연") || td._giroCell) {
       // 기로연은 메모에서: ★/◆ 뒤에 테마가 적힌 줄을 우선, 없으면 메모 위에서 5줄 (줄바꿈은 이어 붙임)
       const giroParse = src => {
