@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         테마통계
 // @namespace    theme-stats
-// @version      2.23.1
-// @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크, 업데이트 알림)
+// @version      2.24.0
+// @description  스케줄 표에서 테마 통계 (팝업 표, 점수, T 체크)
 // @match        *://smmate.com/schedule2n.htm*
 // @match        *://*.smmate.com/schedule2n.htm*
 // @noframes
@@ -10,8 +10,6 @@
 // @grant        GM_registerMenuCommand
 // @grant        GM_getValue
 // @grant        GM_setValue
-// @grant        GM_xmlhttpRequest
-// @connect      raw.githubusercontent.com
 // @updateURL    https://raw.githubusercontent.com/porch3072-wq/theme-stats/main/theme-stats.user.js
 // @downloadURL  https://raw.githubusercontent.com/porch3072-wq/theme-stats/main/theme-stats.user.js
 // ==/UserScript==
@@ -103,32 +101,11 @@ const run = () => {
   const popClose = mkHeadBtn("✕", "닫기");
   const popHelpBtn = mkHeadBtn("설명서", "사용법 보기");
   const popMin = mkHeadBtn("", "최소화 (📊 버튼으로)");
-  const SCRIPT_VER = "2.23.1";
+  const SCRIPT_VER = "2.24.0";
   const verEl = document.createElement("span");
   try { verEl.textContent = "v" + (typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version ? GM_info.script.version : SCRIPT_VER); } catch (e) { verEl.textContent = "v" + SCRIPT_VER; }
   verEl.title = "테마통계 버전";
   verEl.style.cssText = "font-size:11px;font-weight:normal;opacity:.6;margin-left:-2px;white-space:nowrap";
-  // 새 버전 확인: GitHub에 더 새 버전이 있으면 '업데이트 필요' 버튼, 아니면 '최신 버전'
-  const UPD_URL = "https://raw.githubusercontent.com/porch3072-wq/theme-stats/main/theme-stats.user.js";
-  const updEl = document.createElement("button");
-  updEl.style.display = "none";
-  const verNum = v => String(v).split(".").map(x => parseInt(x, 10) || 0);
-  const newer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
-  const getText = url => new Promise((ok, no) => {
-    if (typeof GM_xmlhttpRequest === "function") GM_xmlhttpRequest({method: "GET", url, headers: {"Cache-Control": "no-cache"}, onload: r => r.status === 200 ? ok(r.responseText) : no(r.status), onerror: no, ontimeout: no, timeout: 10000});
-    else fetch(url, {cache: "no-store"}).then(r => r.ok ? r.text() : Promise.reject(r.status)).then(ok, no);
-  });
-  const checkUpdate = () => getText(UPD_URL + "?t=" + Date.now()).then(txt => {
-    const m = /@version\s+([\d.]+)/.exec(txt); if (!m) return;
-    const cur = verEl.textContent.replace(/^v/, ""), latest = m[1];
-    const need = newer(latest, cur);
-    // 제목 아래 한 줄: 새 버전이 있으면 주황색 '업데이트 필요' 버튼, 없으면 '최신 버전'
-    updEl.textContent = need ? `⬆ 업데이트 필요 (새 버전 v${latest}) · 누르기` : `✓ 최신 버전 (v${cur})`;
-    updEl.title = need ? "누르면 업데이트 화면이 열려요 → '업데이트' 누르고 이 페이지 새로고침" : "GitHub에 올라간 버전과 같아요";
-    updEl.disabled = !need;
-    updEl.style.cssText = `flex:none;display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;border:none;${need ? "padding:5px 10px;font-size:12px;font-weight:bold;cursor:pointer;background:#ff8a3d;color:#fff;border-bottom:1px solid #f07020" : "padding:2px 10px;font-size:11px;cursor:default;background:transparent;color:inherit;opacity:.55"}`;
-  }).catch(() => { updEl.style.display = "none"; });
-  updEl.onclick = e => { e.stopPropagation(); if (updEl.disabled) return; window.open(UPD_URL, "_blank"); toast("업데이트 화면에서 '업데이트'를 누른 뒤 이 페이지를 새로고침하세요", true); };
   popHead.append(popClose, popMin, popExt, popTitle, verEl, popHelpBtn);
   const popBar = document.createElement("div"); // 색 테마 + 순서 초기화
   const skinBtns = Object.entries(SKINS).map(([k, sk]) => { const b = document.createElement("button"); b.title = `${sk.name} 테마`; b.onclick = e => { e.stopPropagation(); skinKey = k; store.set("themeStatSkin", k); applySkin(); }; b._k = k; return b; });
@@ -237,7 +214,7 @@ const run = () => {
       });
     });
   };
-  pop.append(popHead, updEl, popBar, popHint, popSearch, popTabs, popBody, popHelp);
+  pop.append(popHead, popBar, popHint, popSearch, popTabs, popBody, popHelp);
   const gripEls = [];
   [["nw", 0, 0], ["ne", 1, 0], ["sw", 0, 1], ["se", 1, 1]].forEach(([nm, rx, ry]) => {
     const h = document.createElement("div");
@@ -819,7 +796,6 @@ const run = () => {
   ["theme-xlsx-btn"].forEach(id => { const o = document.getElementById(id); if (o) o.remove(); });
   applySkin();
   show();
-  checkUpdate(); clearInterval(window.__themeStatUpdTimer); window.__themeStatUpdTimer = setInterval(checkUpdate, 30 * 60 * 1000);
   dockOut(true);
   toast(`✅ 통계 시작! 메모에서 찾은 칸 ${fromMemo}개 · 파란 칸 ${blue.length}개 · T 안 맞는 칸 ${tCells.filter(x => x._tBad).length}개 · or 칸 ${orCells.length}개 · # 칸 ${hashCells.length}개 · 계약가족·몬나니 칸 ${[...document.querySelectorAll("td")].filter(x => x._fam).length}개`, true);
 };
